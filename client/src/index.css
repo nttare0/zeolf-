@@ -1,0 +1,139 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+/* Tailwind directives restored for proper CSS processing */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+:root {
+  --background: hsl(0, 0%, 100%);
+  --foreground: hsl(215, 25%, 15%);
+  --muted: hsl(210, 40%, 96%);
+  --muted-foreground: hsl(215, 16%, 47%);
+  --popover: hsl(0, 0%, 100%);
+  --popover-foreground: hsl(215, 25%, 15%);
+  --popover-background: hsl(0, 0%, 100%);
+  --card: hsl(0, 0%, 100%);
+  --card-foreground: hsl(215, 25%, 15%);
+  --border: hsl(214, 32%, 91%);
+  --input: hsl(0, 0%, 100%);
+  --input-border: hsl(214, 32%, 91%);
+  --input-foreground: hsl(215, 25%, 15%);
+  --primary: hsl(231, 87%, 60%);
+  --primary-foreground: hsl(222, 84%, 98%);
+  --secondary: hsl(210, 40%, 96%);
+  --secondary-foreground: hsl(222, 84%, 4.9%);
+  --accent: hsl(142, 76%, 36%);
+  --accent-foreground: hsl(222, 84%, 98%);
+  --destructive: hsl(0, 84%, 60%);
+  --destructive-foreground: hsl(210, 40%, 98%);
+  --ring: hsl(215, 25%, 15%);
+  --radius: 0.5rem;
+  --chart-1: hsl(231, 87%, 60%);
+  --chart-2: hsl(221, 83%, 53%);
+  --chart-3: hsl(142, 76%, 36%);
+  --chart-4: hsl(43, 100%, 67%);
+  --chart-5: hsl(231, 87%, 80%);
+}
+
+.dark {
+  --background: hsl(222, 84%, 4.9%);
+  --foreground: hsl(210, 40%, 98%);
+  --muted: hsl(217, 32%, 17%);
+  --muted-foreground: hsl(215, 20%, 65%);
+  --popover: hsl(222, 84%, 4.9%);
+  --popover-foreground: hsl(210, 40%, 98%);
+  --popover-background: hsl(0, 0%, 100%);
+  --card: hsl(222, 84%, 4.9%);
+  --card-foreground: hsl(210, 40%, 98%);
+  --border: hsl(217, 32%, 17%);
+  --input: hsl(217, 32%, 17%);
+  --input-border: hsl(217, 32%, 25%);
+  --input-foreground: hsl(210, 40%, 98%);
+  --primary: hsl(231, 87%, 60%);
+  --primary-foreground: hsl(222, 84%, 98%);
+  --secondary: hsl(217, 32%, 17%);
+  --secondary-foreground: hsl(210, 40%, 98%);
+  --accent: hsl(142, 76%, 36%);
+  --accent-foreground: hsl(222, 84%, 98%);
+  --destructive: hsl(0, 62%, 30%);
+  --destructive-foreground: hsl(210, 40%, 98%);
+  --ring: hsl(212, 12%, 83%);
+}
+
+@layer base {
+  /* Removed global border from all elements. Add borders only to specific components as needed. */
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: 'Inter', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Input styling */
+  input,
+  textarea,
+  select {
+    background-color: var(--input);
+    color: var(--input-foreground);
+    border: 1px solid var(--input-border);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--muted-foreground);
+  }
+
+  /* Select dropdown styling */
+  [role="listbox"] {
+    background-color: var(--popover-background) !important;
+    border: 1px solid var(--input-border);
+  }
+
+  [role="option"] {
+    background-color: var(--popover-background);
+    color: var(--input-foreground);
+  }
+
+  [role="option"]:hover,
+  [role="option"][data-highlighted] {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+  }
+}
+
+@layer components {
+  .gradient-hero {
+    background: linear-gradient(135deg, hsl(231, 87%, 60%) 0%, hsl(231, 70%, 50%) 35%, hsl(221, 83%, 53%) 100%);
+  }
+  
+  .tech-gradient {
+    background: linear-gradient(135deg, hsl(231, 87%, 60%) 0%, hsl(221, 83%, 53%) 100%);
+  }
+  
+  .service-gradient-1 {
+    background: linear-gradient(135deg, hsl(210, 40%, 96%) 0%, hsl(221, 83%, 95%) 100%);
+  }
+  
+  .service-gradient-2 {
+    background: linear-gradient(135deg, hsl(210, 40%, 96%) 0%, hsl(142, 76%, 95%) 100%);
+  }
+  
+  .service-gradient-3 {
+    background: linear-gradient(135deg, hsl(210, 40%, 96%) 0%, hsl(271, 76%, 95%) 100%);
+  }
+  
+  .service-gradient-4 {
+    background: linear-gradient(135deg, hsl(210, 40%, 96%) 0%, hsl(25, 95%, 95%) 100%);
+  }
+  
+  .service-gradient-5 {
+    background: linear-gradient(135deg, hsl(210, 40%, 96%) 0%, hsl(180, 76%, 95%) 100%);
+  }
+  
+  .service-gradient-6 {
+    background: linear-gradient(135deg, hsl(210, 40%, 96%) 0%, hsl(231, 87%, 95%) 100%);
+  }
+}

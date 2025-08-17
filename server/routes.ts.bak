@@ -1,0 +1,565 @@
+import express, { Request, Response, NextFunction } from "express";
+import { createServer } from "http";
+import { storage } from "./storage/sqlite";
+import { insertAppointmentSchema, insertSocialPostSchema } from "../shared/schema";
+import { counterRoutesSetup } from './counter-routes';
+import { Session } from 'express-session';
+
+// Extend Request type to include user property
+declare global {
+  namespace Express {
+    interface Request {
+      user?: {
+        role: string;
+      };
+      session: Session & {
+        user?: {
+          role: string;
+        };
+      };
+    }
+  }
+}
+
+// Router setup
+const router = express.Router();
+
+// Admin passwords
+const ADMIN_PASSWORDS = [
+  "zeolf12#8@3!6",
+  "zeolf7*4&9^2%",
+  "zeolf!22@88##",
+  "zeolf5$5*5$5",
+  "zeolf3#7#1@9!",
+  "zeolf66!!44@@",
+  "zeolf9^0&3*2!",
+  "zeolf1@2@3@4@",
+  "zeolf888*8",
+  "zeolf!!22##44"
+];
+
+// Admin middleware
+const isAdmin = (req: Request, res: Response, next: NextFunction): void => {
+  if (req.user?.role === "admin") {
+    next();
+  } else {
+    res.status(403).json({ message: "Admin access required" });
+  }
+};
+
+// Auth middleware to copy session user to req.user
+router.use('/api', (req: Request, _res: Response, next: NextFunction): void => {
+  if (req.session?.user) {
+    req.user = req.session.user;
+  }
+  next();
+});
+
+// Admin login route
+app.post("/login", async (req: Request, res: Response) => {
+  const { password } = req.body;
+  if (!password) {
+    return res.status(400).json({ error: "Password required" });
+  }
+  try {
+    const user = await checkAdminPassword(password);
+    if (user && user.role === "admin") {
+      return res.json({ success: true, user: { role: user.role } });
+    } else {
+      return res.status(401).json({ error: "Invalid credentials" });
+    }
+  } catch (err) {
+    return res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Admin login route
+router.post("/api/login", async (req: Request, res: Response) => {
+  const { password } = req.body;
+  if (!password) {
+    return res.status(400).json({ error: "Password required" });
+  }
+  if (ADMIN_PASSWORDS.includes(password)) {
+    if (req.session) {
+      req.session.user = { role: "admin" };
+    }
+    return res.json({ success: true, role: "admin" });
+  } else {
+    return res.status(401).json({ success: false, message: "Incorrect admin password." });
+  }
+});
+
+// Auth check endpoint for client-side session verification
+router.get("/api/auth/check", (req: Request, res: Response) => {
+  if (req.session?.user?.role === "admin") {
+    res.json({ user: req.session.user });
+  } else {
+    res.json({ user: null });
+  }
+});
+
+// Appointments routes
+router.get("/api/appointments", async (req: Request, res: Response) => {
+  try {
+    const appointments = await storage.getAppointments();
+    console.log("[DEBUG] Fetched appointments:", appointments);
+    res.json(appointments);
+  } catch (error) {
+    console.error("Error fetching appointments:", error);
+    res.status(500).json({ message: "Failed to fetch appointments" });
+  }
+});
+
+router.post("/api/appointments", async (req: Request, res: Response) => {
+  try {
+    const parsed = insertAppointmentSchema.parse(req.body);
+    const appointment = await storage.createAppointment(parsed);
+    res.status(201).json(appointment);
+  } catch (error) {
+    console.error("Error creating appointment:", error);
+    res.status(400).json({ 
+      message: "Invalid appointment data",
+      details: error instanceof Error ? error.message : "Unknown error",
+      received: req.body
+    });
+  }
+});
+
+router.put("/api/admin/appointments/:id", isAdmin, async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id);
+    const parsed = insertAppointmentSchema.partial().parse(req.body);
+    const appointment = await storage.updateAppointment(id, parsed);
+    res.json(appointment);
+  } catch (error) {
+    console.error("Error updating appointment:", error);
+    res.status(400).json({ message: "Invalid appointment data" });
+  }
+});
+
+router.post("/api/admin/appointments/:id/confirm", isAdmin, async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id);
+    await storage.confirmAppointment(id);
+    res.json({ message: "Appointment confirmed" });
+  } catch (error) {
+    console.error("Error confirming appointment:", error);
+    res.status(400).json({ message: "Failed to confirm appointment" });
+  }
+});
+
+router.post("/api/admin/appointments/:id/cancel", isAdmin, async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id);
+    await storage.cancelAppointment(id);
+    res.json({ message: "Appointment cancelled" });
+  } catch (error) {
+    console.error("Error cancelling appointment:", error);
+    res.status(400).json({ message: "Failed to cancel appointment" });
+  }
+});
+
+// Social posts routes
+router.get("/api/admin/social-posts", isAdmin, async (req: Request, res: Response) => {
+  try {
+    const posts = await storage.getSocialPosts();
+    res.json(posts);
+  } catch (error) {
+    console.error("Error fetching social posts:", error);
+    res.status(500).json({ message: "Failed to fetch social posts" });
+  }
+});
+
+router.post("/api/admin/social-posts", isAdmin, async (req: Request, res: Response) => {
+  try {
+    const { platform, content, imageUrl, scheduledFor } = req.body;
+    if (!platform || !content) {
+      res.status(400).json({ message: "Platform and content are required" });
+      return;
+    }
+    const post = await storage.createSocialPost({ platform, content, imageUrl, scheduledFor });
+    res.status(201).json(post);
+  } catch (error) {
+    console.error("Error creating social post:", error);
+    res.status(400).json({ message: "Invalid social post data" });
+  }
+});
+
+// Resource Management API
+app.get("/api/resources", isAdmin, async (req: Request, res: Response) => {
+  try {
+    const resources = await storage.getResources();
+    res.json(resources);
+  } catch (error) {
+    console.error("Error fetching resources:", error);
+    res.status(500).json({ message: "Failed to fetch resources" });
+  }
+});
+
+app.post("/api/resources", async (req: Request, res: Response) => {
+  try {
+    const { title, description } = req.body;
+    if (!title || !description) {
+      return res.status(400).json({ message: "Title and description are required" });
+    }
+    const resource = await storage.createResource({ title, description });
+    res.status(201).json(resource);
+  } catch (error) {
+    console.error("Error creating resource:", error);
+    res.status(400).json({ message: "Invalid resource data" });
+  }
+});
+
+// Auth check endpoint for client-side session verification
+app.get("/api/auth/check", (req: Request, res: Response) => {
+  if (req.session && req.session.user && req.session.user.role === "admin") {
+    res.json({ user: req.session.user });
+  } else {
+    res.json({ user: null });
+  }
+});
+
+// Register counter routes
+counterRoutesSetup(router);
+
+// Export the router setup function
+export async function registerRoutes(app: express.Express): Promise<ReturnType<typeof createServer>> {
+  // Register all routes
+  app.use('/', router);
+
+  // Create and return HTTP server
+  return createServer(app);
+}
+
+// Export the router for use in other files
+export default router;
+      res.json(posts);
+    } catch (error) {
+      console.error("Error fetching social posts:", error);
+      res.status(500).json({ message: "Failed to fetch social posts" });
+    }
+  });
+
+  app.post("/api/admin/social-posts", /* isAuthenticated, */ isAdmin, async (req, res) => {
+    console.log("[DEBUG] Session on POST /api/admin/social-posts:", req.session);
+    console.log("[DEBUG] Body on POST /api/admin/social-posts:", req.body);
+    try {
+      const { platform, content, imageUrl, scheduledFor } = req.body;
+      if (!platform || !content) {
+        return res.status(400).json({ message: "Platform and content are required" });
+      }
+      // Optionally validate with insertSocialPostSchema if available
+      const post = await storage.createSocialPost({ platform, content, imageUrl, scheduledFor });
+      console.log("[DEBUG] Inserted social post:", post);
+      res.status(201).json(post);
+    } catch (error) {
+      console.error("Error creating social post:", error);
+      res.status(400).json({ message: "Invalid social post data" });
+    }
+  });
+  // Appointments routes
+  app.get("/api/appointments", async (req, res) => {
+    try {
+      console.log("[GET /api/appointments] Fetching appointments");
+      const appointments = await storage.getAppointments();
+      console.log("[GET /api/appointments] Found appointments:", appointments);
+      res.json(appointments);
+    } catch (error) {
+      console.error("[GET /api/appointments] Error:", error);
+      res.status(500).json({ message: "Failed to fetch appointments" });
+    }
+  });
+
+  app.post("/api/appointments", async (req, res) => {
+    try {
+      const parsed = insertAppointmentSchema.parse(req.body);
+      const appointment = await storage.createAppointment(parsed);
+      res.status(201).json(appointment);
+    } catch (error) {
+      console.error("Error creating appointment:", error);
+      res.status(400).json({ 
+        message: "Invalid appointment data",
+        details: error instanceof Error ? error.message : "Unknown error",
+        received: req.body
+      });
+    }
+  });
+
+  app.put("/api/admin/appointments/:id", /* isAuthenticated, */ isAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const parsed = insertAppointmentSchema.partial().parse(req.body);
+      const appointment = await storage.updateAppointment(id, parsed);
+      res.json(appointment);
+    } catch (error) {
+      console.error("Error updating appointment:", error);
+      res.status(400).json({ message: "Invalid appointment data" });
+    }
+  });
+
+  app.post("/api/admin/appointments/:id/confirm", /* isAuthenticated, */ isAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.confirmAppointment(id);
+      res.json({ message: "Appointment confirmed" });
+    } catch (error) {
+      console.error("Error confirming appointment:", error);
+      res.status(500).json({ message: "Failed to confirm appointment" });
+    }
+  });
+
+  app.post("/api/admin/appointments/:id/cancel", /* isAuthenticated, */ isAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.cancelAppointment(id);
+      res.json({ message: "Appointment cancelled" });
+    } catch (error) {
+      console.error("Error cancelling appointment:", error);
+      res.status(500).json({ message: "Failed to cancel appointment" });
+    }
+  });
+
+  // Appointment Management API Routes
+  app.get("/api/admin/appointments", /* isAuthenticated, */ isAdmin, async (req, res) => {
+    try {
+      const appointments = await storage.getAppointments();
+      res.json(appointments);
+    } catch (error) {
+      console.error("Error fetching appointments:", error);
+      res.status(500).json({ message: "Failed to fetch appointments" });
+    }
+  });
+
+  app.get("/api/appointments/date/:date", async (req, res) => {
+    try {
+      const date = new Date(req.params.date);
+      const appointments = await storage.getAppointmentsByDate(date);
+      res.json(appointments);
+    } catch (error) {
+      console.error("Error fetching appointments by date:", error);
+      res.status(500).json({ message: "Failed to fetch appointments" });
+    }
+  });
+
+  app.post("/api/appointments", async (req, res) => {
+    try {
+      const parsed = insertAppointmentSchema.parse(req.body);
+      const appointment = await storage.createAppointment(parsed);
+      res.status(201).json(appointment);
+    } catch (error) {
+      console.error("Error creating appointment:", error);
+      // Send more detailed error information
+      res.status(400).json({ 
+        message: "Invalid appointment data",
+        details: error instanceof Error ? error.message : "Unknown error",
+        received: req.body
+      });
+    }
+  });
+
+  app.put("/api/admin/appointments/:id", /* isAuthenticated, */ isAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const parsed = insertAppointmentSchema.partial().parse(req.body);
+      const appointment = await storage.updateAppointment(id, parsed);
+      
+      
+      res.json(appointment);
+    } catch (error) {
+      console.error("Error updating appointment:", error);
+      res.status(400).json({ message: "Invalid appointment data" });
+    }
+  });
+
+  app.post("/api/admin/appointments/:id/confirm", /* isAuthenticated, */ isAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.confirmAppointment(id);
+      res.json({ message: "Appointment confirmed" });
+    } catch (error) {
+      console.error("Error confirming appointment:", error);
+      res.status(500).json({ message: "Failed to confirm appointment" });
+    }
+  });
+
+  app.post("/api/admin/appointments/:id/cancel", /* isAuthenticated, */ isAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.cancelAppointment(id);
+      res.json({ message: "Appointment cancelled" });
+    } catch (error) {
+      console.error("Error cancelling appointment:", error);
+      res.status(500).json({ message: "Failed to cancel appointment" });
+    }
+  });
+
+  // Available Slots Management
+
+  app.post("/api/admin/available-slots", /* isAuthenticated, */ isAdmin, async (req, res) => {
+    // This route is disabled because createAvailableSlot does not exist
+    res.status(501).json({ message: "Not implemented" });
+  });
+
+  // Admin Activity Logs
+  app.get("/api/admin/logs", /* isAuthenticated, */ isAdmin, async (req, res) => {
+    // This route is disabled because getAdminLogs does not exist
+    res.status(501).json({ message: "Not implemented" });
+  });
+
+  // Resource Management API
+  app.get("/api/resources", isAdmin, async (req, res) => {
+    console.log("[DEBUG] /api/resources req.session:", req.session);
+    console.log("[DEBUG] /api/resources req.user:", req.user);
+    try {
+      const resources = await storage.getResources();
+      res.json(resources);
+    } catch (error) {
+      console.error("Error fetching resources:", error);
+      res.status(500).json({ message: "Failed to fetch resources" });
+    }
+  });
+
+  app.post("/api/resources", async (req, res) => {
+    console.log('Received resource creation request:', req.body);
+    try {
+      const { title, description } = req.body;
+      if (!title || !description) {
+        return res.status(400).json({ message: "Title and description are required" });
+      }
+      const resource = await storage.createResource({ title, description });
+      res.status(201).json(resource);
+    } catch (error) {
+      console.error("Error creating resource:", error);
+      res.status(400).json({ message: "Invalid resource data" });
+    }
+  });
+
+  app.put("/api/admin/resources/:id", async (req, res) => {
+    console.log('Received resource update request:', req.body);
+    try {
+      const id = parseInt(req.params.id);
+      const { title, description, status } = req.body;
+      
+      const db = await dbPromise;
+      const fields = [];
+      const values = [];
+      
+      if (title !== undefined) { fields.push("title = ?"); values.push(title); }
+      if (description !== undefined) { fields.push("description = ?"); values.push(description); }
+      if (status !== undefined) { fields.push("status = ?"); values.push(status); }
+      
+      if (fields.length === 0) {
+        return res.status(400).json({ message: "No fields to update" });
+      }
+      
+      fields.push("updated_at = ?");
+      values.push(Date.now());
+      values.push(id);
+      
+      await db.run(`UPDATE resources SET ${fields.join(", ")} WHERE id = ?`, values);
+      const updated = await db.get("SELECT * FROM resources WHERE id = ?", id);
+      
+      if (!updated) {
+        return res.status(404).json({ message: "Resource not found" });
+      }
+      
+      res.json({
+        id: updated.id,
+        title: updated.title,
+        description: updated.description,
+        status: updated.status || 'draft',
+        createdAt: updated.created_at,
+        updatedAt: updated.updated_at
+      });
+    } catch (error) {
+      console.error("Error updating resource:", error);
+      res.status(500).json({ message: "Failed to update resource" });
+    }
+  });
+
+  app.delete("/api/admin/resources/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const db = await dbPromise;
+      
+      const resource = await db.get("SELECT * FROM resources WHERE id = ?", id);
+      if (!resource) {
+        return res.status(404).json({ message: "Resource not found" });
+      }
+      
+      await db.run("DELETE FROM resources WHERE id = ?", id);
+      res.json({ message: "Resource deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting resource:", error);
+      res.status(500).json({ message: "Failed to delete resource" });
+    }
+  });
+
+  app.post("/api/admin/resources/:id/publish", /* isAuthenticated, */ isAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const db = await dbPromise;
+      
+      await db.run("UPDATE resources SET status = 'published', updated_at = ? WHERE id = ?", Date.now(), id);
+      const updated = await db.get("SELECT * FROM resources WHERE id = ?", id);
+      
+      if (!updated) {
+        return res.status(404).json({ message: "Resource not found" });
+      }
+      
+      res.json({
+        id: updated.id,
+        title: updated.title,
+        description: updated.description,
+        status: 'published',
+        createdAt: updated.created_at,
+        updatedAt: updated.updated_at
+      });
+    } catch (error) {
+      console.error("Error publishing resource:", error);
+      res.status(500).json({ message: "Failed to publish resource" });
+    }
+  });
+
+  app.post("/api/admin/resources/:id/unpublish", /* isAuthenticated, */ isAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const db = await dbPromise;
+      
+      await db.run("UPDATE resources SET status = 'draft', updated_at = ? WHERE id = ?", Date.now(), id);
+      const updated = await db.get("SELECT * FROM resources WHERE id = ?", id);
+      
+      if (!updated) {
+        return res.status(404).json({ message: "Resource not found" });
+      }
+      
+      res.json({
+        id: updated.id,
+        title: updated.title,
+        description: updated.description,
+        status: 'draft',
+        createdAt: updated.created_at,
+        updatedAt: updated.updated_at
+      });
+    } catch (error) {
+      console.error("Error unpublishing resource:", error);
+      res.status(500).json({ message: "Failed to unpublish resource" });
+    }
+  });
+
+  // Auth check endpoint for client-side session verification
+  app.get("/api/auth/check", (req: any, res: any) => {
+    const sessionAny = req.session as any;
+    if (sessionAny && sessionAny.user && sessionAny.user.role === "admin") {
+      res.json({ user: sessionAny.user });
+    } else {
+      res.json({ user: null });
+    }
+  });
+
+  // Removed broken admin slot/log/settings routes for error-free backend
+  // All broken admin routes removed. Function ends cleanly below.
+
+  const httpServer = createServer(app);
+  return httpServer;
+}
