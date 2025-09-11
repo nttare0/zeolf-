@@ -14,7 +14,7 @@ const ToastViewport = React.forwardRef<
   <ToastPrimitives.Viewport
     ref={ref}
     className={cn(
-      "fixed top-0 z-[100] flex max-h-screen w-full flex-col-reverse p-4 sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col md:max-w-[420px]",
+      "fixed top-0 z-[100] flex max-h-screen w-full flex-col-reverse p-4 sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col md:max-w-[420px] bg-background/80 backdrop-blur-sm",
       className
     )}
     {...props}
@@ -27,9 +27,9 @@ const toastVariants = cva(
   {
   variants: {
     variant: {
-      default: "border bg-white text-foreground bg-opacity-100",
+      default: "bg-white text-black border border-gray-200 shadow-lg",
       destructive:
-        "destructive group border-destructive bg-destructive text-destructive-foreground bg-opacity-100",
+        "bg-red-600 text-white border border-red-800 shadow-lg",
     },
   },
     defaultVariants: {

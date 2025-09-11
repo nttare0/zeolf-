@@ -1,3 +1,7 @@
+import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { createInsertSchema } from 'drizzle-zod';
+import { z } from 'zod';
+
 // Social Media Posts
 export const socialPosts = sqliteTable("social_posts", {
   id: integer("id").primaryKey({ autoIncrement: true }),

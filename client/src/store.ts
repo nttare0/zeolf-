@@ -2,6 +2,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import resourceFormReducer from './slices/resourceFormSlice';
 import resourcesReducer from './slices/resourcesSlice';
 import socialPostsReducer from './slices/socialPostsSlice';
+import heroImagesReducer from './slices/heroImagesSlice';
 
 import type { ResourceFormState } from './slices/resourceFormSlice';
 import type { ResourcesState } from './slices/resourcesSlice';
@@ -13,6 +14,7 @@ const store = configureStore({
     resourceForm: resourceFormReducer,
     resources: resourcesReducer,
     socialPosts: socialPostsReducer,
+    heroImages: heroImagesReducer,
   },
 });
 

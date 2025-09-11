@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -12,9 +12,34 @@ import Innovation from "@/pages/innovation";
 import Partners from "@/pages/partners";
 import Resources from "@/pages/resources";
 import Contact from "@/pages/contact";
+import TermsOfService from "@/pages/terms-of-service";
 import AdminSimple from "@/pages/admin-simple";
 import Login from "@/pages/login";
 import NotFound from "@/pages/not-found";
+import { ToastTest } from "@/components/ToastTest";
+import { useCustomToast } from "@/components/CustomToast";
+import { useAuth } from "@/hooks/useAuth";
+import { useEffect } from "react";
+
+// Protected route component
+const ProtectedRoute = ({ component: Component }: { component: React.ComponentType }) => {
+  const { isAuthenticated, isLoading } = useAuth();
+  const [, navigate] = useLocation();
+  
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      navigate('/login');
+    }
+  }, [isAuthenticated, isLoading, navigate]);
+  
+  // Show nothing while checking authentication
+  if (isLoading) {
+    return <div className="flex items-center justify-center h-screen">Loading...</div>;
+  }
+  
+  // Only render the component if authenticated
+  return isAuthenticated ? <Component /> : null;
+};
 
 function Router() {
   return (
@@ -29,7 +54,13 @@ function Router() {
           <Route path="/partners" component={Partners} />
           <Route path="/resources" component={Resources} />
           <Route path="/contact" component={Contact} />
-          <Route path="/admin" component={AdminSimple} />
+          <Route path="/terms-of-service" component={TermsOfService} />
+          <Route path="/admin">
+            {() => <ProtectedRoute component={AdminSimple} />}
+          </Route>
+          <Route path="/admin-simple">
+            {() => <ProtectedRoute component={AdminSimple} />}
+          </Route>
           <Route path="/login" component={Login} />
           <Route component={NotFound} />
         </Switch>
@@ -40,11 +71,15 @@ function Router() {
 }
 
 function App() {
+  const { ToastContainer } = useCustomToast();
+  
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <Toaster />
         <Router />
+        <ToastTest />
+        <Toaster />
+        <ToastContainer />
       </TooltipProvider>
     </QueryClientProvider>
   );

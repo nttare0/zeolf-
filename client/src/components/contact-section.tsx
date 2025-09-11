@@ -27,16 +27,16 @@ export default function ContactSection() {
     // Basic validation
     if (!formData.firstName || !formData.lastName || !formData.email || !formData.message) {
       toast({
-        title: "Validation Error",
-        description: "Please fill in all required fields.",
+        title: "Appointment Validation Error",
+        description: "Please fill in all required fields to schedule your appointment.",
         variant: "destructive"
       });
       return;
     }
     if (!isChecked) {
       toast({
-        title: "Confirmation Required",
-        description: "Please confirm the details are correct before sending.",
+        title: "Appointment Confirmation Required",
+        description: "Please confirm your appointment details are correct before submitting.",
         variant: "destructive"
       });
       return;
@@ -52,21 +52,27 @@ export default function ContactSection() {
       clientName: `${formData.firstName} ${formData.lastName}`,
       clientEmail: formData.email,
       company: formData.company || '',
-      appointmentType: formData.industry || 'Consultation',
+      appointmentType: formData.industry || 'consultation',
       date: scheduledDate.toISOString(),
       duration: 60, // 1 hour default duration
       status: 'scheduled',
-      notes: formData.message,
+      notes: `[Contact Form] ${formData.message}`,
       assignedTo: null
     };
 
     try {
-      const response = await fetch('/api/appointments', {
+      // Get the API base URL from the current window location
+      const apiBaseUrl = window.location.hostname === 'localhost' 
+        ? `http://${window.location.hostname}:3000` 
+        : window.location.origin;
+      
+      const response = await fetch(`${apiBaseUrl}/api/appointments`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
           'Accept': 'application/json'
         },
+        credentials: 'include', // Include cookies for session handling
         body: JSON.stringify(appointmentData)
       });
       
@@ -81,8 +87,8 @@ export default function ContactSection() {
         throw new Error(data.details || data.message || 'Failed to create appointment');
       }
       toast({
-        title: "Message Sent!",
-        description: "Thank you for your interest. We'll get back to you within 24 hours.",
+        title: "Appointment Submitted!",
+        description: "Thank you for scheduling an appointment. We'll confirm your booking within 24 hours.",
       });
       // Reset form
       setFormData({
@@ -97,8 +103,8 @@ export default function ContactSection() {
     } catch (error) {
       console.error('Error details:', error);
       toast({
-        title: "Submission Failed",
-        description: error instanceof Error ? error.message : "There was a problem saving your appointment. Please try again later.",
+        title: "Appointment Submission Failed",
+        description: error instanceof Error ? error.message : "There was a problem scheduling your appointment. Please try again later or contact us directly.",
         variant: "destructive"
       });
     }
@@ -139,9 +145,9 @@ export default function ContactSection() {
         <div className="grid lg:grid-cols-2 gap-16 items-start">
           {/* Contact Information */}
           <div>
-            <h2 className="text-4xl font-bold text-slate-800 mb-6">Start Your Innovation Journey</h2>
+            <h2 className="text-4xl font-bold text-slate-800 mb-6">Schedule Your Appointment</h2>
             <p className="text-xl text-slate-600 mb-8">
-              Ready to accelerate your R&D initiatives? Let's discuss how ZEOLF can help transform your ideas into market-leading solutions.
+              Ready to discuss your needs? Schedule an appointment with our experts and let ZEOLF help transform your ideas into market-leading solutions.
             </p>
 
             {/* Contact Info */}
@@ -247,12 +253,12 @@ export default function ContactSection() {
                 </div>
 
                 <div>
-                  <Label htmlFor="message">Project Details *</Label>
+                  <Label htmlFor="message">Appointment Details *</Label>
                   <Textarea
                     id="message"
                     value={formData.message}
                     onChange={(e) => handleInputChange("message", e.target.value)}
-                    placeholder="Tell us about your R&D needs and project requirements..."
+                    placeholder="Tell us about your appointment purpose and any specific requirements..."
                     className="mt-2"
                     rows={4}
                     required
@@ -279,12 +285,19 @@ export default function ContactSection() {
                   type="submit" 
                   className="w-full tech-gradient text-white py-4 px-6 text-lg font-semibold hover:shadow-lg transform hover:scale-105 transition-all duration-200"
                   disabled={!isChecked}
+                  onClick={(e) => {
+                    // Ensure the form submission is triggered
+                    const form = e.currentTarget.closest('form');
+                    if (form) {
+                      form.requestSubmit();
+                    }
+                  }}
                 >
-                  Send Message
+                  Submit Appointment
                 </Button>
 
                 <p className="text-sm text-slate-500 text-center">
-                  By submitting this form, you agree to our{" "}
+                  By submitting this appointment request, you agree to our{" "}
                   <a href="#" className="text-primary hover:underline">Privacy Policy</a> and{" "}
                   <a href="#" className="text-primary hover:underline">Terms of Service</a>.
                 </p>

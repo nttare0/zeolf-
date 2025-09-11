@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useNavigate } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { Menu, Zap, Settings, User } from "lucide-react";
+import { Menu, Zap, Settings, User, Shield } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import zeolfLogo from "@assets/zeolf_1750447603922.png";
 
@@ -63,7 +63,13 @@ export default function Navigation() {
               </Link>
             ))}
             <Link href="/contact">
-              <Button className="tech-gradient text-white hover:opacity-90">
+              <Button 
+                className="tech-gradient text-white hover:opacity-90"
+                onClick={(e) => {
+                  e.preventDefault();
+                  window.location.href = '/contact';
+                }}
+              >
                 Contact
               </Button>
             </Link>
@@ -96,7 +102,11 @@ export default function Navigation() {
                   <Link href="/contact">
                     <Button 
                       className="tech-gradient text-white w-full mt-4"
-                      onClick={() => setMobileOpen(false)}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setMobileOpen(false);
+                        window.location.href = '/contact';
+                      }}
                     >
                       Contact
                     </Button>

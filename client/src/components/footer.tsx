@@ -104,9 +104,9 @@ export default function Footer() {
             <a href="#" className="text-slate-400 hover:text-white text-sm transition-colors duration-200">
               Privacy Policy
             </a>
-            <a href="#" className="text-slate-400 hover:text-white text-sm transition-colors duration-200">
+            <Link href="/terms-of-service" className="text-slate-400 hover:text-white text-sm transition-colors duration-200">
               Terms of Service
-            </a>
+            </Link>
             <a href="#" className="text-slate-400 hover:text-white text-sm transition-colors duration-200">
               Cookie Policy
             </a>

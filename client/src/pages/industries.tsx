@@ -240,7 +240,7 @@ export default function Industries() {
                           {index === 2 && "100+"}
                           {index === 3 && "70%"}
                           {index === 4 && "15+"}
-                          {index === 5 && "$10B+"}
+                          {index === 5 && "$10M+"}
                         </div>
                         <div className="text-sm text-slate-600">
                           {index === 0 && "FDA Approvals"}

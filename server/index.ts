@@ -5,8 +5,7 @@ import cors from "cors";
 import { registerRoutes } from "./routes";
 import { getSession } from "./replitAuth";
 import { setupVite, serveStatic, log } from "./vite";
-import { storage } from "./storage";
-import { deleteAdminUser, initDb } from "./storage/sqlite";
+import { storage, initDb } from "./storage/sqlite-new";
 
 
 // Initialize DB schema only (do not reset data or insert sample data on every start)
@@ -19,7 +18,7 @@ import { deleteAdminUser, initDb } from "./storage/sqlite";
 
 const app = express();
 app.use(cors({
-  origin: ["http://localhost:5173", "http://localhost:3000", "http://localhost:5000"], // Allow multiple origins
+  origin: ["http://localhost:3001", "http://localhost:3000", "http://localhost:5174", "http://localhost:5176", "http://localhost:5178"],
   credentials: true,
 }));
 
@@ -35,8 +34,6 @@ app.use((req, res, next) => {
   }
   next();
 });
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
 
 app.use((req, res, next) => {
   const start = Date.now();
@@ -112,8 +109,8 @@ async function initializeSampleData() {
     serveStatic(app);
   }
 
-  // Serve the app on port 5001 (changed from 5000 to avoid conflict)
-  const port = 5001;
+  // Serve the app on port 3002
+  const port = process.env.PORT || 3002;
   server.listen(port, () => {
     log(`serving on port ${port}`);
   });

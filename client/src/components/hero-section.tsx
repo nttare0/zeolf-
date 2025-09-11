@@ -1,64 +1,82 @@
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { ChevronRight, Lightbulb, Users, Award, ArrowLeft, ArrowRight } from "lucide-react";
+import type { useState as UseState, useEffect as UseEffect } from "react";
 import { useState, useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { fetchHeroImages, selectHeroImages } from "@/slices/heroImagesSlice";
+import type { AppDispatch } from "@/store";
 
-// Import slide images
-import slideImage1 from "@assets/025a4e95-1858-4839-82fc-48d488e20b60_1750448166339.jpg";
-import slideImage2 from "@assets/dc8be7ae-6212-4b61-9004-f61f2df54afe_1750448240070.jpg";
-import slideImage3 from "@assets/IMG_0116_1750449239733.jpg";
-import slideImage4 from "@assets/IMG_1198_1750449239734.jpg";
-import slideImage5 from "@assets/IMG_0065_1750449239734.jpg";
-import slideImage6 from "@assets/IMG_2618_1750449239735.jpg";
-import slideImage7 from "@assets/IMG_2611_1750449239735.jpg";
+// Fallback SVG for image loading errors
+const fallbackSvg = 'data:image/svg+xml;charset=UTF-8,%3Csvg%20width%3D%22800%22%20height%3D%22600%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Crect%20width%3D%22800%22%20height%3D%22600%22%20fill%3D%22%23CCCCCC%22%2F%3E%3Ctext%20x%3D%22400%22%20y%3D%22300%22%20font-family%3D%22Arial%22%20font-size%3D%2236%22%20text-anchor%3D%22middle%22%20fill%3D%22%23666666%22%3EImage%20Not%20Found%3C%2Ftext%3E%3C%2Fsvg%3E';
 
-const slides = [
+// Fallback slides if no images are in the store
+const fallbackSlides = [
   {
-    image: slideImage1,
+    image: "http://localhost:3000/assets/zeolf_1750447603922.png", // Use absolute URL to server
     title: "Agricultural Innovation",
     description: "Transforming farming with advanced transportation and logistics solutions"
   },
   {
-    image: slideImage2,
+    image: "http://localhost:3000/assets/zeolf_1750447603922.png", // Use absolute URL to server
     title: "Industrial Development",
     description: "Building the infrastructure for tomorrow's manufacturing capabilities"
-  },
-  {
-    image: slideImage3,
-    title: "Foundation Engineering",
-    description: "Creating robust foundations for sustainable development projects"
-  },
-  {
-    image: slideImage4,
-    title: "Transportation Solutions",
-    description: "Innovative vehicle solutions for emerging markets and communities"
-  },
-  {
-    image: slideImage5,
-    title: "Business Forums",
-    description: "Connecting global leaders to drive African development initiatives"
-  },
-  {
-    image: slideImage6,
-    title: "Material Innovation",
-    description: "Advanced materials research for next-generation applications"
-  },
-  {
-    image: slideImage7,
-    title: "Technology Integration",
-    description: "Seamlessly integrating cutting-edge technology into traditional industries"
   }
 ];
 
+// Construct image URL with proper base URL
+const getImageUrl = (imagePath: string) => {
+  // If it's a data URL, return as is
+  if (imagePath.startsWith('data:')) return imagePath;
+  
+  // If it's an absolute URL, return as is
+  if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) return imagePath;
+  
+  // If it's a relative path starting with /src, it's a local asset in the client
+  if (imagePath.startsWith('/src')) return imagePath;
+  
+  // Get the API base URL from the current window location
+  const apiBaseUrl = window.location.hostname === 'localhost' 
+    ? `http://${window.location.hostname}:3000` 
+    : window.location.origin;
+  
+  // For server assets, ensure they have the correct path format
+  // The server is serving assets from /assets route
+  if (imagePath.startsWith('/assets')) {
+    return `${apiBaseUrl}${imagePath}`;
+  }
+  
+  // For any other path, assume it's a server asset
+  return `${apiBaseUrl}/assets${!imagePath.startsWith('/') ? '/' : ''}${imagePath}`;
+};
+
 export default function HeroSection() {
+  const dispatch: AppDispatch = useDispatch();
+  const heroImages = useSelector(selectHeroImages);
   const [currentSlide, setCurrentSlide] = useState(0);
+  
+  // Use heroImages from Redux store if available, otherwise use fallback slides
+  const slides = heroImages.length > 0 
+    ? heroImages.map(img => ({
+        image: img.imageUrl,
+        title: img.title,
+        description: img.description
+      }))
+    : fallbackSlides;
+    
+  console.log('Slides:', slides);
 
   useEffect(() => {
-    const timer = setInterval(() => {
+    // Fetch hero images from the API
+    dispatch(fetchHeroImages());
+  }, [dispatch]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % slides.length);
     }, 5000);
-    return () => clearInterval(timer);
-  }, []);
+    return () => clearInterval(interval);
+  }, [slides.length]);
 
   const nextSlide = () => {
     setCurrentSlide((prev) => (prev + 1) % slides.length);
@@ -91,13 +109,28 @@ export default function HeroSection() {
             {/* CTA Buttons */}
             <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
               <Link href="/contact">
-                <Button size="lg" className="tech-gradient text-white hover:opacity-90 group">
+                <Button 
+                  size="lg" 
+                  className="tech-gradient text-white hover:opacity-90 group"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    window.location.href = '/contact';
+                  }}
+                >
                   Start Your Innovation Journey
                   <ChevronRight className="ml-2 w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </Button>
               </Link>
               <Link href="/services">
-                <Button size="lg" variant="outline" className="bg-white/10 border-white/30 text-white hover:bg-white/20">
+                <Button 
+                  size="lg" 
+                  variant="outline" 
+                  className="bg-white/10 border-white/30 text-white hover:bg-white/20"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    window.location.href = '/services';
+                  }}
+                >
                   Explore Solutions
                 </Button>
               </Link>
@@ -144,9 +177,13 @@ export default function HeroSection() {
                     }`}
                   >
                     <img
-                      src={slide.image}
-                      alt={slide.title}
-                      className="w-full h-full object-cover"
+                      src={getImageUrl(slide.image)}
+                      alt={slide.title || 'Hero Image'}
+                      className="absolute inset-0 w-full h-full object-cover"
+                      onError={(e) => {
+                        console.error('Failed to load image:', slide.image);
+                        e.currentTarget.src = fallbackSvg;
+                      }}
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
                     

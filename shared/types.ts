@@ -63,6 +63,9 @@ export interface Resource {
   title: string;
   description: string;
   status: string;
+  type: string | null;
+  category: string | null;
+  author: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -82,6 +85,9 @@ export interface InsertResource {
   title: string;
   description: string;
   status?: string;
+  type?: string;
+  category?: string;
+  author?: string;
 }
 
 export interface InsertSocialPost {
@@ -92,11 +98,30 @@ export interface InsertSocialPost {
   status?: string;
 }
 
+export interface AdminAction {
+  id: number;
+  timestamp: number;
+  username: string;
+  action: string;
+  status: 'success' | 'failure';
+  details?: string;
+}
+
+export interface InsertAdminAction {
+  username: string;
+  action: string;
+  status: 'success' | 'failure';
+  details?: string;
+}
+
 export interface DbResource {
   id: number;
   title: string;
   description: string;
   status: string;
+  type: string | null;
+  category: string | null;
+  author: string | null;
   created_at: number;
   updated_at: number;
 }

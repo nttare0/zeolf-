@@ -1,19 +1,17 @@
-import type { Database } from "better-sqlite3";
+import Database from "better-sqlite3";
 import { 
   DbAppointment, DbResource, DbSocialPost,
   Appointment, Resource, SocialPost,
   InsertAppointment, InsertResource, InsertSocialPost
 } from "../../shared/types";
+import bcrypt from "bcryptjs";
+
+let db: Database;
 
 // Utility: Remove admin user for password reset
-async function deleteAdminUser() {
-  const db = await dbPromise;
-  await db.run("DELETE FROM users WHERE role = 'admin'");
+function deleteAdminUser() {
+  db.prepare("DELETE FROM users WHERE role = 'admin'").run();
 }
-
-const sqlite3 = require("sqlite3");
-const { open } = require("sqlite");
-const bcrypt = require("bcryptjs");
 
 const dbPromise = open({
   filename: "./sqlite.db",
@@ -174,11 +172,11 @@ const storage = {
     console.log("[storage.createSocialPost] Created:", created);
     return created;
   },
-  async getAppointmentsByDate(date: Date): Promise<Appointment[]> {
+async getAppointmentsByDate(date: Date): Promise<Appointment[]> {
     const db = await dbPromise;
     const appointments = await db.all(
-      "SELECT * FROM appointments WHERE date = ?", 
-      [date.toISOString().split("T")[0]]
+      "SELECT * FROM appointments WHERE date LIKE ?", 
+      [date.toISOString().split("T")[0] + '%']
     ) as DbAppointment[];
 
     return appointments.map(appointment => ({

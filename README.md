@@ -149,4 +149,4 @@ This is a private project. For internal development inquiries, contact the devel
 
 ---
 
-### Built with ❤️ by the ZEOLF Development Team
+### Built by the ZEOLF Development Team

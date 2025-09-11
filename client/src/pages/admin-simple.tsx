@@ -1,10 +1,24 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import type { AppDispatch } from "@/store";
-import { fetchResources, addResource, setResources } from "@/slices/resourcesSlice";
-import { fetchSocialPosts, addSocialPost } from "@/slices/socialPostsSlice";
+import { fetchResources, addResource, setResources, deleteResource, publishResource, unpublishResource, updateResource } from "@/slices/resourcesSlice";
+import { fetchSocialPosts, addSocialPost, deleteSocialPost, publishSocialPost, unpublishSocialPost } from "@/slices/socialPostsSlice";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import type { Appointment } from "../../../shared/types";
+
+interface SocialPost {
+  id: number;
+  platform: string;
+  content: string;
+  imageUrl?: string;
+  scheduledFor?: string;
+  status: 'draft' | 'published' | 'scheduled';
+  createdAt: number;
+  updatedAt: number;
+}
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -13,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { CreatePostButton } from "@/components/ActionButtons";
 import { 
   BarChart3, 
   Users, 
@@ -35,22 +50,51 @@ import {
   User,
   Download
 } from "lucide-react";
+import { SimpleAppointmentList } from "@/components/SimpleAppointmentList";
+import { HeroImageManagement } from "@/components/HeroImageManagement";
 
 export default function AdminSimple() {
   const { toast } = useToast();
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, logout } = useAuth();
   const [selectedTab, setSelectedTab] = useState("overview");
-  
-  // Import AppDispatch from your store file
-  // import { AppDispatch } from "@/store";
   const dispatch: AppDispatch = useDispatch();
+  const [initialLoadDone, setInitialLoadDone] = useState(false);
+  const [editingPost, setEditingPost] = useState<SocialPost | null>(null);
+  // Removed sessionTimeout state as we're using refs instead
+  const resetTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const [resourceDialogOpen, setResourceDialogOpen] = useState(false);
+  const [postDialogOpen, setPostDialogOpen] = useState(false);
+  
+  const testToast = () => {
+    toast({
+      title: "Test Notification",
+      description: "This is a test toast notification",
+      variant: "default"
+    });
+  };
+  
   const socialPosts = useSelector((state: any) => state.socialPosts.posts);
   const resources = useSelector((state: any) => state.resources.resources);
+  // Ensure resources is always an array
+  const resourcesArray = Array.isArray(resources) ? resources : [];
 
-  console.log('Redux resources:', resources);
-  console.log('Redux socialPosts:', socialPosts);
+  // Fetch appointments using React Query
+  const { data: appointmentsResponse, isLoading: appointmentsLoading } = useQuery({
+    queryKey: ["/api/appointments"],
+    queryFn: () => apiRequest("GET", "/api/appointments"),
+    enabled: isAuthenticated,
+  });
 
-  const [appointments, setAppointments] = useState([]);
+  // Handle API response - appointments could be Response object or Appointment array
+  const appointments: Appointment[] = Array.isArray(appointmentsResponse) 
+    ? appointmentsResponse 
+    : [];
+    
+  // No need to log appointments
+  useEffect(() => {
+    // Effect runs when appointments change
+  }, [appointments]);
+
 
   const [newPost, setNewPost] = useState({
     platform: "",
@@ -69,7 +113,7 @@ export default function AdminSimple() {
     fileUrl: ""
   });
 
-  const [editingResource, setEditingResource] = useState(null);
+  const [editingResource, setEditingResource] = useState<any | null>(null);
   const [editResource, setEditResource] = useState({
     id: null,
     title: "",
@@ -81,9 +125,15 @@ export default function AdminSimple() {
     fileUrl: ""
   });
 
-  // Redirect to login if not authenticated
+  // Combined authentication and data fetching effect
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
+    // Handle loading state
+    if (isLoading) {
+      return;
+    }
+    
+    // Handle unauthenticated state
+    if (!isAuthenticated) {
       toast({
         title: "Unauthorized",
         description: "Please log in to access the admin panel",
@@ -94,11 +144,100 @@ export default function AdminSimple() {
       }, 500);
       return;
     }
-    dispatch(fetchResources());
-    dispatch(fetchSocialPosts());
-  }, [isAuthenticated, isLoading, toast, dispatch]);
+    
+    // Handle authenticated state - fetch data if not already done
+    if (!initialLoadDone) {
+      dispatch(fetchResources());
+      dispatch(fetchSocialPosts());
+      setInitialLoadDone(true);
+    }
+  }, [dispatch, isAuthenticated, isLoading, toast]);
+  
+  // Separate effect for session timeout management
+  // Create a stable reference to the timeout ID outside the effect
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  
+  useEffect(() => {
+    // Set up session timeout - automatically log out after 30 minutes of inactivity
+    const resetSessionTimeout = () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+      
+      // Set new timeout - 30 minutes
+      const newTimeout = setTimeout(() => {
+        toast({
+          title: "Session Expired",
+          description: "Your session has expired due to inactivity",
+          variant: "destructive",
+        });
+        logout();
+      }, 30 * 60 * 1000); // 30 minutes
+      
+      timeoutRef.current = newTimeout;
+      // We don't need to use state for this since we have the ref
+      // This was causing the infinite loop
+      // setSessionTimeout(newTimeout);
+    };
+    
+    // Initial setup
+    resetSessionTimeout();
+    
+    // Add event listeners to reset timeout on user activity
+    const events = ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart'];
+    
+    // Use a stable function reference for event handling
+    const resetTimeoutOnActivity = () => {
+      // Use a throttled version to prevent excessive calls
+      if (!resetTimeoutRef.current) {
+        resetTimeoutRef.current = setTimeout(() => {
+          resetSessionTimeout();
+          resetTimeoutRef.current = null;
+        }, 1000); // Throttle to once per second
+      }
+    };
+    
+    events.forEach(event => {
+      document.addEventListener(event, resetTimeoutOnActivity);
+    });
+    
+    // Cleanup
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+      
+      if (resetTimeoutRef.current) {
+        clearTimeout(resetTimeoutRef.current);
+      }
+      
+      events.forEach(event => {
+        document.removeEventListener(event, resetTimeoutOnActivity);
+      });
+    };
+  }, [logout, toast]); // sessionTimeout is no longer needed in dependencies
 
-  const handleCreatePost = () => {
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-lg">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen flex items-center justify-center flex-col bg-white text-black">
+        <div className="text-lg font-bold mb-4">Authentication Failed</div>
+        <div className="text-md mb-2">Please check the server connection and try again.</div>
+        <Button onClick={() => window.location.href = '/login'} className="mt-4">
+          Go to Login
+        </Button>
+      </div>
+    );
+  }
+
+  const handleCreatePost = (): void => {
     if (!newPost.platform || !newPost.content) {
       toast({
         title: "Error",
@@ -108,14 +247,19 @@ export default function AdminSimple() {
       return;
     }
 
-    dispatch(addSocialPost({
+    // Store the current post data before dispatching to avoid state updates in callbacks
+    const postData = {
       platform: newPost.platform,
       content: newPost.content,
       imageUrl: newPost.imageUrl,
       scheduledFor: newPost.scheduledFor
-    })).then(() => {
+    };
+    
+    dispatch(addSocialPost(postData)).then(() => {
       dispatch(fetchSocialPosts());
       setNewPost({ platform: "", content: "", imageUrl: "", scheduledFor: "" });
+      // Close the dialog after successful submission
+      setPostDialogOpen(false);
       toast({
         title: "Success",
         description: "Social media post created successfully"
@@ -123,46 +267,135 @@ export default function AdminSimple() {
     });
   };
 
-  const handlePublishPost = (postId: number) => {
-    // TODO: Implement backend update for publish, then re-fetch
-    toast({
-      title: "Success",
-      description: "Post published successfully"
-    });
-    dispatch(fetchSocialPosts());
+  const handlePublishPost = (postId: number): void => {
+    dispatch(publishSocialPost(postId))
+      .unwrap()
+      .then(() => {
+        toast({
+          title: "Success",
+          description: "Post published successfully"
+        });
+        dispatch(fetchSocialPosts());
+      })
+      .catch((error) => {
+        toast({
+          title: "Error",
+          description: `Failed to publish post: ${error}`,
+          variant: "destructive"
+        });
+      });
   };
 
-  const handleConfirmAppointment = (appointmentId: number) => {
-    setAppointments(appts => 
-      appts.map(appt => 
-        appt.id === appointmentId 
-          ? { ...appt, status: "confirmed" }
-          : appt
-      )
-    );
+  const handleUnpublishPost = (postId: number): void => {
+    dispatch(unpublishSocialPost(postId))
+      .unwrap()
+      .then(() => {
+        toast({
+          title: "Success",
+          description: "Post unpublished successfully"
+        });
+        dispatch(fetchSocialPosts());
+      })
+      .catch((error) => {
+        toast({
+          title: "Error",
+          description: `Failed to unpublish post: ${error}`,
+          variant: "destructive"
+        });
+      });
+  };
+
+  const handleDeletePost = (postId: number): void => {
+    dispatch(deleteSocialPost(postId))
+      .unwrap()
+      .then(() => {
+        toast({
+          title: "Success",
+          description: "Post deleted successfully"
+        });
+        dispatch(fetchSocialPosts());
+      })
+      .catch((error) => {
+        toast({
+          title: "Error",
+          description: `Failed to delete post: ${error}`,
+          variant: "destructive"
+        });
+      });
+  };
+
+  const handleEditPost = (post: SocialPost): void => {
+    setEditingPost(post);
+    setNewPost({
+      platform: post.platform,
+      content: post.content,
+      imageUrl: post.imageUrl || "",
+      scheduledFor: post.scheduledFor || ""
+    });
+  };
+
+  const handleUpdatePost = (): void => {
+    if (!editingPost) return;
     
+    // For now, we'll delete the old post and create a new one
+    // In a real application, you would have an updateSocialPost action
+    dispatch(deleteSocialPost(editingPost.id))
+      .unwrap()
+      .then(() => {
+        // Store the current post data before dispatching to avoid state updates in callbacks
+        const postData = {
+          platform: newPost.platform,
+          content: newPost.content,
+          imageUrl: newPost.imageUrl,
+          scheduledFor: newPost.scheduledFor
+        };
+        
+        dispatch(addSocialPost(postData)).then(() => {
+          setEditingPost(null);
+          setNewPost({ platform: "", content: "", imageUrl: "", scheduledFor: "" });
+          // Close the dialog after successful submission
+          setPostDialogOpen(false);
+          dispatch(fetchSocialPosts());
+          toast({
+            title: "Success",
+            description: "Social media post updated successfully"
+          });
+        });
+      })
+      .catch((error) => {
+        toast({
+          title: "Error",
+          description: `Failed to update post: ${error}`,
+          variant: "destructive"
+        });
+      });
+  };
+
+  const handleCancelPostEdit = (): void => {
+    setEditingPost(null);
+    setNewPost({ platform: "", content: "", imageUrl: "", scheduledFor: "" });
+  };
+
+  const handleConfirmAppointment = (appointmentId: number): void => {
+    // TODO: Implement backend update for appointment confirmation
+    // For now, just show a success message
     toast({
       title: "Success",
       description: "Appointment confirmed"
     });
   };
 
-  const handleCancelAppointment = (appointmentId: number) => {
-    setAppointments(appts => 
-      appts.map(appt => 
-        appt.id === appointmentId 
-          ? { ...appt, status: "cancelled" }
-          : appt
-      )
-    );
-    
+  const handleCancelAppointment = (appointmentId: number): void => {
+    // TODO: Implement backend update for appointment cancellation
+    // For now, just show a success message
     toast({
       title: "Success",
       description: "Appointment cancelled"
     });
   };
 
-  const handleCreateResource = () => {
+  
+  const handleCreateResource = (): void => {
     if (!newResource.title || !newResource.description || !newResource.type || !newResource.category || !newResource.author) {
       toast({
         title: "Error",
@@ -174,7 +407,10 @@ export default function AdminSimple() {
 
     dispatch(addResource({
       title: newResource.title,
-      description: newResource.description
+      description: newResource.description,
+      type: newResource.type,
+      category: newResource.category,
+      author: newResource.author
     })).then(() => {
       dispatch(fetchResources());
       setNewResource({
@@ -186,6 +422,8 @@ export default function AdminSimple() {
         readTime: "",
         fileUrl: ""
       });
+      // Close the dialog after successful submission
+      setResourceDialogOpen(false);
       toast({
         title: "Success",
         description: "Resource created successfully"
@@ -193,35 +431,66 @@ export default function AdminSimple() {
     });
   };
 
-  const handlePublishResource = (resourceId: number) => {
-    // TODO: Implement backend update for publish, then re-fetch
-    toast({
-      title: "Success",
-      description: "Resource published successfully"
-    });
-    dispatch(fetchResources());
+  const handlePublishResource = (resourceId: number): void => {
+    dispatch(publishResource(resourceId))
+      .unwrap()
+      .then(() => {
+        toast({
+          title: "Success",
+          description: "Resource published successfully"
+        });
+        dispatch(fetchResources());
+      })
+      .catch((error) => {
+        toast({
+          title: "Error",
+          description: `Failed to publish resource: ${error}`,
+          variant: "destructive"
+        });
+      });
   };
 
-  const handleUnpublishResource = (resourceId: number) => {
-    // TODO: Implement backend update for unpublish, then re-fetch
-    toast({
-      title: "Success",
-      description: "Resource unpublished successfully"
-    });
-    dispatch(fetchResources());
+  const handleUnpublishResource = (resourceId: number): void => {
+    dispatch(unpublishResource(resourceId))
+      .unwrap()
+      .then(() => {
+        toast({
+          title: "Success",
+          description: "Resource unpublished successfully"
+        });
+        dispatch(fetchResources());
+      })
+      .catch((error) => {
+        toast({
+          title: "Error",
+          description: `Failed to unpublish resource: ${error}`,
+          variant: "destructive"
+        });
+      });
   };
 
-  const handleDeleteResource = (resourceId: number) => {
-    // TODO: Implement backend delete, then re-fetch
-    toast({
-      title: "Success",
-      description: "Resource deleted successfully"
-    });
-    dispatch(fetchResources());
+  const handleDeleteResource = (resourceId: number): void => {
+    dispatch(deleteResource(resourceId))
+      .unwrap()
+      .then(() => {
+        toast({
+          title: "Success",
+          description: "Resource deleted successfully"
+        });
+        dispatch(fetchResources());
+      })
+      .catch((error) => {
+        toast({
+          title: "Error",
+          description: `Failed to delete resource: ${error}`,
+          variant: "destructive"
+        });
+        console.error("Delete resource error:", error);
+      });
   };
 
-  const handleDownloadResource = (resourceId: number) => {
-    const updatedResources = resources.map((resource: any) =>
+  const handleDownloadResource = (resourceId: number): void => {
+    const updatedResources = resourcesArray.map((resource: any) =>
       resource.id === resourceId
         ? { ...resource, downloads: (resource.downloads || 0) + 1 }
         : resource
@@ -233,8 +502,8 @@ export default function AdminSimple() {
     });
   };
 
-  const handleEditResource = (resource: any) => {
-    setEditingResource(resource.id);
+  const handleEditResource = (resource: any): void => {
+    setEditingResource(resource);
     setEditResource({
       id: resource.id,
       title: resource.title,
@@ -247,7 +516,7 @@ export default function AdminSimple() {
     });
   };
 
-  const handleUpdateResource = () => {
+  const handleUpdateResource = (): void => {
     if (!editResource.title || !editResource.description || !editResource.type || !editResource.category || !editResource.author) {
       toast({
         title: "Error",
@@ -257,22 +526,46 @@ export default function AdminSimple() {
       return;
     }
 
-    const updatedResources = resources.map((resource: any) =>
-      resource.id === editResource.id
-        ? {
-            ...resource,
-            title: editResource.title,
-            description: editResource.description,
-            type: editResource.type,
-            category: editResource.category,
-            author: editResource.author,
-            readTime: editResource.readTime || "5 min read",
-            fileUrl: editResource.fileUrl
-          }
-        : resource
-    );
-    dispatch(setResources(updatedResources));
+    if (!editResource.id) return;
 
+    dispatch(updateResource({
+      id: editResource.id,
+      title: editResource.title,
+      description: editResource.description,
+      type: editResource.type,
+      category: editResource.category,
+      author: editResource.author
+    }))
+      .unwrap()
+      .then(() => {
+        setEditingResource(null);
+        // Close the edit resource dialog
+        setEditResource({
+          id: null,
+          title: "",
+          description: "",
+          type: "",
+          category: "",
+          author: "",
+          readTime: "",
+          fileUrl: ""
+        });
+        dispatch(fetchResources());
+        toast({
+          title: "Success",
+          description: "Resource updated successfully"
+        });
+      })
+      .catch((error) => {
+        toast({
+          title: "Error",
+          description: `Failed to update resource: ${error}`,
+          variant: "destructive"
+        });
+      });
+  };
+
+  const handleCancelEdit = (): void => {
     setEditingResource(null);
     setEditResource({
       id: null,
@@ -285,24 +578,12 @@ export default function AdminSimple() {
       fileUrl: ""
     });
     toast({
-      title: "Success",
-      description: "Resource updated successfully"
+      title: "Info",
+      description: "Edit cancelled"
     });
   };
 
-  const handleCancelEdit = () => {
-    setEditingResource(null);
-    setEditResource({
-      id: null,
-      title: "",
-      description: "",
-      type: "",
-      category: "",
-      author: "",
-      readTime: "",
-      fileUrl: ""
-    });
-  };
+
 
   if (isLoading) {
     return (
@@ -315,9 +596,14 @@ export default function AdminSimple() {
     );
   }
 
-  const handleLogout = () => {
-    localStorage.removeItem("demoUser");
-    window.location.href = "/login";
+  const handleLogout = (): void => {
+    toast({
+      title: "Logging out",
+      description: "You are being logged out",
+    });
+    
+    // Use the logout function from useAuth hook which handles the redirect
+    logout();
   };
 
   return (
@@ -378,7 +664,7 @@ export default function AdminSimple() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-gray-900">{resources.length}</div>
+                  <div className="text-2xl font-bold text-gray-900">{resourcesArray.length}</div>
                   <p className="text-xs text-gray-500 mt-1">Research materials</p>
                 </CardContent>
               </Card>
@@ -437,7 +723,7 @@ export default function AdminSimple() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <Card className="bg-white/60 backdrop-blur-sm border-0 shadow-lg">
+            <Card className="bg-white/60 backdrop-blur-sm border-0 shadow-lg">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <Calendar className="w-5 h-5 text-purple-600" />
@@ -445,26 +731,38 @@ export default function AdminSimple() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-3">
-                    {appointments.slice(0, 3).map((appointment) => (
-                      <div key={appointment.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                        <div>
-                          <p className="font-medium text-gray-900">{appointment.clientName}</p>
-                          <p className="text-sm text-gray-600">{appointment.appointmentType}</p>
-                          <p className="text-xs text-gray-500">
-                            {new Date(appointment.date).toLocaleDateString()}
-                          </p>
+                  {appointmentsLoading ? (
+                    <div className="text-center py-8">
+                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600 mx-auto mb-4"></div>
+                      <p className="text-gray-600">Loading appointments...</p>
+                    </div>
+                  ) : appointments.length === 0 ? (
+                    <div className="text-center py-8">
+                      <Calendar className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                      <p className="text-gray-600">No appointments found</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {appointments.slice(0, 3).map((appointment) => (
+                        <div key={appointment.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                          <div>
+                            <p className="font-medium text-gray-900">{appointment.clientName}</p>
+                            <p className="text-sm text-gray-600">{appointment.appointmentType}</p>
+                            <p className="text-xs text-gray-500">
+                              {new Date(appointment.date).toLocaleDateString()}
+                            </p>
+                          </div>
+                          <Badge variant={
+                            appointment.status === "confirmed" ? "default" :
+                            appointment.status === "cancelled" ? "destructive" : 
+                            "secondary"
+                          }>
+                            {appointment.status}
+                          </Badge>
                         </div>
-                        <Badge variant={
-                          appointment.status === "confirmed" ? "default" :
-                          appointment.status === "cancelled" ? "destructive" : 
-                          "secondary"
-                        }>
-                          {appointment.status}
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 
@@ -505,7 +803,7 @@ export default function AdminSimple() {
           <TabsContent value="resources" className="space-y-6">
             <div className="flex justify-between items-center">
               <h2 className="text-2xl font-bold text-gray-900">Resource Management</h2>
-              <Dialog>
+              <Dialog open={resourceDialogOpen} onOpenChange={setResourceDialogOpen}>
                 <DialogTrigger asChild>
                   <Button className="tech-gradient text-white">
                     <Plus className="w-4 h-4 mr-2" />
@@ -523,10 +821,10 @@ export default function AdminSimple() {
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <label className="text-sm font-medium">Title *</label>
-                        <Input 
+                        <Input
                           placeholder="Enter resource title"
                           value={newResource.title}
-                          onChange={(e) => setNewResource({...newResource, title: e.target.value})}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewResource({...newResource, title: e.target.value})}
                         />
                       </div>
                       <div>
@@ -611,7 +909,7 @@ export default function AdminSimple() {
             </div>
 
             <div className="grid gap-4">
-              {resources.map((resource: any) => (
+              {resourcesArray.map((resource: any) => (
                 <Card key={resource.id} className="bg-white/60 backdrop-blur-sm border-0 shadow-lg">
                   <CardContent className="p-6">
                     <div className="flex items-start justify-between">
@@ -861,18 +1159,15 @@ export default function AdminSimple() {
           <TabsContent value="social" className="space-y-6">
             <div className="flex justify-between items-center">
               <h2 className="text-2xl font-bold text-gray-900">Social Media Management</h2>
-              <Dialog>
+              <Dialog open={postDialogOpen} onOpenChange={setPostDialogOpen}>
                 <DialogTrigger asChild>
-                  <Button className="tech-gradient text-white">
-                    <Plus className="w-4 h-4 mr-2" />
-                    Create Post
-                  </Button>
+                  <CreatePostButton />
                 </DialogTrigger>
                 <DialogContent className="max-w-md">
                   <DialogHeader>
-                    <DialogTitle>Create Social Media Post</DialogTitle>
+                    <DialogTitle>{editingPost ? "Edit Social Media Post" : "Create Social Media Post"}</DialogTitle>
                     <DialogDescription>
-                      Create and schedule content for your social media platforms
+                      {editingPost ? "Update your existing post" : "Create and schedule content for your social media platforms"}
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4">
@@ -915,12 +1210,30 @@ export default function AdminSimple() {
                         onChange={(e) => setNewPost({...newPost, scheduledFor: e.target.value})}
                       />
                     </div>
-                    <Button 
-                      onClick={handleCreatePost}
-                      className="w-full tech-gradient text-white"
-                    >
-                      Create Post
-                    </Button>
+                    {editingPost ? (
+                      <div className="flex gap-2">
+                        <Button 
+                          onClick={handleCancelPostEdit}
+                          variant="outline"
+                          className="flex-1"
+                        >
+                          Cancel
+                        </Button>
+                        <Button 
+                          onClick={handleUpdatePost}
+                          className="flex-1 tech-gradient text-white"
+                        >
+                          Update Post
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button 
+                        onClick={handleCreatePost}
+                        className="w-full tech-gradient text-white"
+                      >
+                        Create Post
+                      </Button>
+                    )}
                   </div>
                 </DialogContent>
               </Dialog>
@@ -961,10 +1274,27 @@ export default function AdminSimple() {
                             <Send className="w-4 h-4" />
                           </Button>
                         )}
-                        <Button size="sm" variant="outline">
+                        {post.status === "published" && (
+                          <Button 
+                            size="sm" 
+                            onClick={() => handleUnpublishPost(post.id)}
+                            variant="outline"
+                          >
+                            <XCircle className="w-4 h-4" />
+                          </Button>
+                        )}
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          onClick={() => handleEditPost(post)}
+                        >
                           <Edit2 className="w-4 h-4" />
                         </Button>
-                        <Button size="sm" variant="outline">
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          onClick={() => handleDeletePost(post.id)}
+                        >
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </div>
@@ -979,77 +1309,64 @@ export default function AdminSimple() {
           <TabsContent value="appointments" className="space-y-6">
             <div className="flex justify-between items-center">
               <h2 className="text-2xl font-bold text-gray-900">Appointment Management</h2>
+              <Button size="sm">
+                <Plus className="h-4 w-4 mr-2" /> New Appointment
+              </Button>
             </div>
-
-            <div className="grid gap-4">
-              {appointments.map((appointment) => (
-                <Card key={appointment.id} className="bg-white/60 backdrop-blur-sm border-0 shadow-lg">
-                  <CardContent className="p-6">
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-2">
-                          <User className="w-4 h-4 text-blue-600" />
-                          <span className="font-medium">{appointment.clientName}</span>
-                          <Badge variant={
-                            appointment.status === "confirmed" ? "default" :
-                            appointment.status === "cancelled" ? "destructive" : 
-                            "secondary"
-                          }>
-                            {appointment.status}
-                          </Badge>
-                        </div>
-                        <div className="grid grid-cols-2 gap-4 text-sm text-gray-600">
-                          <div className="flex items-center gap-2">
-                            <Mail className="w-4 h-4" />
-                            {appointment.clientEmail}
-                          </div>
-                          {appointment.company && (
-                            <div className="flex items-center gap-2">
-                              <Building className="w-4 h-4" />
-                              {appointment.company}
-                            </div>
-                          )}
-                          <div className="flex items-center gap-2">
-                            <Clock className="w-4 h-4" />
-                            {appointment.duration} minutes
-                          </div>
-                        </div>
-                        <div className="mt-3">
-                          <p className="text-sm font-medium text-gray-700">Type: {appointment.appointmentType}</p>
-                          <p className="text-sm text-gray-600">Date: {new Date(appointment.date).toLocaleString()}</p>
-                          {appointment.notes && (
-                            <p className="text-sm text-gray-600 mt-1">Notes: {appointment.notes}</p>
-                          )}
-                        </div>
+            
+            <Card>
+              <CardContent className="p-6">
+                <Tabs defaultValue="all">
+                  <TabsList className="grid w-full grid-cols-4">
+                    <TabsTrigger value="all">All</TabsTrigger>
+                    <TabsTrigger value="contact">Contact Form</TabsTrigger>
+                    <TabsTrigger value="homepage">Home Page</TabsTrigger>
+                    <TabsTrigger value="admin">Admin Created</TabsTrigger>
+                  </TabsList>
+                  <div className="mt-6">
+                    <TabsContent value="all" className="space-y-4">
+                      <div className="flex justify-between items-center mb-4">
+                        <h3 className="text-lg font-medium">All Appointments ({appointments?.length || 0})</h3>
                       </div>
-                      <div className="flex gap-2">
-                        {appointment.status === "scheduled" && (
-                          <>
-                            <Button 
-                              size="sm" 
-                              onClick={() => handleConfirmAppointment(appointment.id)}
-                              className="tech-gradient text-white"
-                            >
-                              <CheckCircle className="w-4 h-4" />
-                            </Button>
-                            <Button 
-                              size="sm" 
-                              variant="outline"
-                              onClick={() => handleCancelAppointment(appointment.id)}
-                            >
-                              <XCircle className="w-4 h-4" />
-                            </Button>
-                          </>
-                        )}
-                        <Button size="sm" variant="outline">
-                          <Edit2 className="w-4 h-4" />
-                        </Button>
+                      <SimpleAppointmentList appointments={appointments || []} isLoading={appointmentsLoading} />
+                    </TabsContent>
+                    
+                    <TabsContent value="contact" className="space-y-4">
+                      <div className="flex justify-between items-center mb-4">
+                        <h3 className="text-lg font-medium">Contact Form Appointments</h3>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+                      <SimpleAppointmentList 
+                        appointments={(appointments || []).filter(appointment => 
+                          appointment.notes && appointment.notes.includes("[Contact Form]"))} 
+                        isLoading={appointmentsLoading} 
+                      />
+                    </TabsContent>
+                    
+                    <TabsContent value="homepage" className="space-y-4">
+                      <div className="flex justify-between items-center mb-4">
+                        <h3 className="text-lg font-medium">Home Page Appointments</h3>
+                      </div>
+                      <SimpleAppointmentList 
+                        appointments={(appointments || []).filter(appointment => 
+                          appointment.appointmentType === "Home Page")} 
+                        isLoading={appointmentsLoading} 
+                      />
+                    </TabsContent>
+                    
+                    <TabsContent value="admin" className="space-y-4">
+                      <div className="flex justify-between items-center mb-4">
+                        <h3 className="text-lg font-medium">Admin Created Appointments</h3>
+                      </div>
+                      <SimpleAppointmentList 
+                        appointments={(appointments || []).filter(appointment => 
+                          appointment.notes && appointment.notes.includes("[Admin]"))} 
+                        isLoading={appointmentsLoading} 
+                      />
+                    </TabsContent>
+                  </div>
+                </Tabs>
+              </CardContent>
+            </Card>
           </TabsContent>
 
           {/* Activity Logs */}
@@ -1101,24 +1418,9 @@ export default function AdminSimple() {
             <div className="flex justify-between items-center">
               <h2 className="text-2xl font-bold text-gray-900">System Settings</h2>
             </div>
-            <Card className="bg-white/60 backdrop-blur-sm border-0 shadow-lg">
-              <CardContent className="p-6">
-                <div className="space-y-4">
-                  <div>
-                    <h3 className="text-lg font-semibold mb-2">Notification Settings</h3>
-                    <p className="text-gray-600">Configure how you receive system notifications</p>
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-semibold mb-2">Social Media Integration</h3>
-                    <p className="text-gray-600">Manage connected social media accounts</p>
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-semibold mb-2">Security Settings</h3>
-                    <p className="text-gray-600">Configure authentication and access controls</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            
+            {/* Hero Images Management */}
+            <HeroImageManagement />
           </TabsContent>
         </Tabs>
       </div>

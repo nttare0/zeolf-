@@ -5,7 +5,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { addResource, updateResource } from "@/slices/resourcesSlice";
+import { addResource, updateResource, deleteResource, publishResource, unpublishResource } from "@/slices/resourcesSlice";
+import { useToast } from "@/hooks/use-toast";
+import { AddResourceButton } from "@/components/ActionButtons";
 
 interface Resource {
   id?: string;
@@ -22,6 +24,7 @@ interface ResourceManagementProps {
 
 const ResourceManagement: React.FC<ResourceManagementProps> = ({ resources }) => {
   const dispatch = useDispatch<AppDispatch>();
+  const { toast } = useToast();
   const [editingResources, setEditingResources] = useState<any>({});
   const [newResource, setNewResource] = useState<Resource>({ title: "", description: "" });
 
@@ -30,10 +33,74 @@ const ResourceManagement: React.FC<ResourceManagementProps> = ({ resources }) =>
     if (data && data.title && data.description) {
       try {
         await dispatch(updateResource({ id, ...data }) as any).unwrap();
+        // Refresh resources after updating
+        await dispatch({ type: 'resources/fetchResources' });
         setEditingResources((prev: any) => ({ ...prev, [id]: undefined }));
+        toast({
+          title: "Success",
+          description: "Resource updated successfully",
+        });
       } catch (error) {
         console.error('Failed to update resource:', error);
+        toast({
+          title: "Error",
+          description: "Failed to update resource",
+          variant: "destructive",
+        });
       }
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await dispatch(deleteResource(id)).unwrap();
+      // Refresh resources after deleting
+      await dispatch({ type: 'resources/fetchResources' });
+      toast({
+        title: "Success",
+        description: "Resource deleted successfully",
+      });
+    } catch (error) {
+      console.error('Failed to delete resource:', error);
+      toast({
+        title: "Error",
+        description: "Failed to delete resource",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handlePublish = async (id: string) => {
+    try {
+      await dispatch(publishResource(id)).unwrap();
+      toast({
+        title: "Success",
+        description: "Resource published successfully",
+      });
+    } catch (error) {
+      console.error('Failed to publish resource:', error);
+      toast({
+        title: "Error",
+        description: "Failed to publish resource",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleUnpublish = async (id: string) => {
+    try {
+      await dispatch(unpublishResource(id)).unwrap();
+      toast({
+        title: "Success",
+        description: "Resource unpublished successfully",
+      });
+    } catch (error) {
+      console.error('Failed to unpublish resource:', error);
+      toast({
+        title: "Error",
+        description: "Failed to unpublish resource",
+        variant: "destructive",
+      });
     }
   };
 
@@ -44,17 +111,46 @@ const ResourceManagement: React.FC<ResourceManagementProps> = ({ resources }) =>
   const handleAddResource = async () => {
     if (newResource.title && newResource.description) {
       try {
-        console.log('Attempting to add resource:', newResource);
+        // Disable form during submission to prevent multiple clicks
+        const addButton = document.querySelector('.add-resource-button');
+        if (addButton instanceof HTMLButtonElement) {
+          addButton.disabled = true;
+        }
+        
         await dispatch(addResource({ 
           title: newResource.title, 
           description: newResource.description,
           status: 'draft'
         } as any)).unwrap();
-        console.log('Resource added successfully');
+        
+        // Refresh resources after adding
+        await dispatch({ type: 'resources/fetchResources' });
         setNewResource({ title: "", description: "" });
+        toast({
+          title: "Success",
+          description: "Resource added successfully",
+        });
       } catch (error) {
         console.error('Failed to add resource:', error);
+        toast({
+          title: "Error",
+          description: "Failed to add resource",
+          variant: "destructive",
+        });
+      } finally {
+        // Re-enable the button
+        const addButton = document.querySelector('.add-resource-button');
+        if (addButton instanceof HTMLButtonElement) {
+          addButton.disabled = false;
+        }
       }
+    } else {
+      // Provide feedback if fields are empty
+      toast({
+        title: "Validation Error",
+        description: "Title and description are required",
+        variant: "destructive",
+      });
     }
   };
 
@@ -75,16 +171,14 @@ const ResourceManagement: React.FC<ResourceManagementProps> = ({ resources }) =>
           onChange={e => setNewResource({ ...newResource, description: e.target.value })}
           className="mb-2"
         />
-        <Button size="sm" onClick={handleAddResource}>
-          Add Resource
-        </Button>
+        <AddResourceButton onClick={handleAddResource} className="add-resource-button" />
       </div>
       {resources.length === 0 && (
         <p className="text-gray-600">No resources found.</p>
       )}
       {resources.map((resource: any) => (
         <Card key={resource.id} className="bg-white/60 backdrop-blur-sm border-0 shadow-lg">
-          <CardContent className="p-4" style={{ backgroundColor: '#fff', boxShadow: '0 4px 32px rgba(0,0,0,0.15)', borderRadius: '1rem', color: '#222' }}>
+          <CardContent className="p-4">
             <div className="flex flex-col gap-2">
               <Input
                 value={editingResources[resource.id]?.title ?? resource.title ?? ""}
@@ -107,13 +201,25 @@ const ResourceManagement: React.FC<ResourceManagementProps> = ({ resources }) =>
                 <option value="draft">Draft</option>
                 <option value="published">Published</option>
               </select>
-              <div className="flex gap-2">
+              <div className="flex gap-2 flex-wrap">
                 <Button size="sm" onClick={() => handleSave(resource.id)}>
                   Save
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => handleCancel(resource.id)}>
                   Cancel
                 </Button>
+                <Button size="sm" variant="outline" onClick={() => handleDelete(resource.id)}>
+                  Delete
+                </Button>
+                {resource.status === "draft" ? (
+                  <Button size="sm" onClick={() => handlePublish(resource.id)}>
+                    Publish
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="outline" onClick={() => handleUnpublish(resource.id)}>
+                    Unpublish
+                  </Button>
+                )}
               </div>
             </div>
           </CardContent>
