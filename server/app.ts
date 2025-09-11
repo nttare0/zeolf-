@@ -61,10 +61,10 @@ app.use((req, res, next) => {
 app.use(getSession());
 
 // Register routes
-registerRoutes(app);
+const server = registerRoutes(app);
 
 const port = process.env.PORT || 3000;
-app.listen(port, () => {
+server.listen(port, () => {
   console.log(`Server running on port ${port}`);
   
   // Start automatic database backups
