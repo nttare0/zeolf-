@@ -7,10 +7,18 @@ import {
 } from "../../shared/types";
 import bcrypt from "bcryptjs";
 
-let db: Database;
+let _dbInstance: Database | null = null;
+
+function getDb(): Database {
+  if (!_dbInstance) {
+    throw new Error("Database not initialized. Call initDb() first.");
+  }
+  return _dbInstance;
+}
 
 function initDb() {
-  db = new BetterSqlite3("./sqlite.db");
+  _dbInstance = new BetterSqlite3("./sqlite.db");
+  const db = _dbInstance;
   
   db.exec(`
     CREATE TABLE IF NOT EXISTS appointments (
@@ -95,7 +103,8 @@ function initDb() {
 
 // Utility: Remove admin user for password reset
 function deleteAdminUser() {
-  if (db) {
+  if (_dbInstance) {
+    const db = getDb();
     db.prepare("DELETE FROM users WHERE role = 'admin'").run();
   }
 }
@@ -122,6 +131,7 @@ interface HeroImage {
 const storage = {
   // Hero Images methods
   getHeroImages(): HeroImage[] {
+    const db = getDb();
     const heroImages = db.prepare("SELECT * FROM hero_images").all() as DbHeroImage[];
     return heroImages.map(image => ({
       id: image.id,
@@ -135,6 +145,7 @@ const storage = {
 
   // New method to reset admin password hashes to a single password
   resetAdminPassword(newPassword: string) {
+    const db = getDb();
     const hash = bcrypt.hashSync(newPassword, 10);
     const stmt = db.prepare("SELECT * FROM users WHERE role = 'admin'");
     const existingAdmin = stmt.get();
@@ -146,6 +157,7 @@ const storage = {
   },
 
   getHeroImageById(id: string): HeroImage | null {
+    const db = getDb();
     const image = db.prepare("SELECT * FROM hero_images WHERE id = ?").get(id) as DbHeroImage | undefined;
     if (!image) return null;
     
@@ -160,6 +172,7 @@ const storage = {
   },
 
   addHeroImage(heroImage: { id: string, title: string, description: string, imageUrl: string }): HeroImage {
+    const db = getDb();
     const now = Date.now();
     
     db.prepare(
@@ -181,6 +194,7 @@ const storage = {
   },
 
   updateHeroImage(id: string, updates: { title?: string, description?: string, imageUrl?: string }): HeroImage | null {
+    const db = getDb();
     const image = this.getHeroImageById(id);
     if (!image) return null;
     
@@ -207,12 +221,14 @@ const storage = {
   },
 
   deleteHeroImage(id: string): boolean {
+    const db = getDb();
     const result = db.prepare("DELETE FROM hero_images WHERE id = ?").run(id);
     return result.changes > 0;
   },
   
   // Appointments methods
   getAppointments(): Appointment[] {
+    const db = getDb();
     const appointments = db.prepare("SELECT * FROM appointments").all() as DbAppointment[];
     return appointments.map(appointment => ({
       id: appointment.id,
@@ -231,6 +247,7 @@ const storage = {
   },
 
   getResources(): Resource[] {
+    const db = getDb();
     const resources = db.prepare("SELECT * FROM resources ORDER BY id DESC").all() as DbResource[];
     return resources.map(r => ({
       id: r.id,
@@ -246,6 +263,7 @@ const storage = {
   },
 
   createResource(data: { title: string; description: string; type?: string; category?: string; author?: string }): Resource {
+    const db = getDb();
     const now = Date.now();
     const stmt = db.prepare(
       "INSERT INTO resources (title, description, status, type, category, author, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
@@ -266,6 +284,7 @@ const storage = {
   },
 
   updateResource(id: number, data: Partial<InsertResource & { status: string; type?: string; category?: string; author?: string }>): Resource | null {
+    const db = getDb();
     const fields: string[] = [];
     const values: any[] = [];
 
@@ -295,6 +314,7 @@ const storage = {
     }
 
     if (fields.length === 0) {
+      const db = getDb();
       const r = db.prepare("SELECT * FROM resources WHERE id = ?").get(id) as DbResource | undefined;
       if (!r) return null;
       return {
@@ -315,6 +335,7 @@ const storage = {
     values.push(Date.now());
 
     values.push(id);
+    const db = getDb();
     db.prepare(`UPDATE resources SET ${fields.join(", ")} WHERE id = ?`).run(values);
 
     const r = db.prepare("SELECT * FROM resources WHERE id = ?").get(id) as DbResource | undefined;
@@ -334,6 +355,7 @@ const storage = {
 
   deleteResource(id: number): boolean {
     try {
+      const db = getDb();
       // First delete any related download records to avoid foreign key constraint violations
       db.prepare("DELETE FROM resource_downloads WHERE resource_id = ?").run(id);
       
@@ -347,6 +369,7 @@ const storage = {
   },
 
   setResourceStatus(id: number, status: 'draft' | 'published'): Resource | null {
+    const db = getDb();
     const now = Date.now();
     db.prepare("UPDATE resources SET status = ?, updated_at = ? WHERE id = ?").run(status, now, id);
     const r = db.prepare("SELECT * FROM resources WHERE id = ?").get(id) as DbResource | undefined;
@@ -365,6 +388,7 @@ const storage = {
   },
 
   getSocialPosts(): SocialPost[] {
+    const db = getDb();
     const posts = db.prepare("SELECT * FROM social_posts ORDER BY id DESC").all() as DbSocialPost[];
     return posts.map(post => ({
       id: post.id,
@@ -379,6 +403,7 @@ const storage = {
   },
 
   createSocialPost(data: InsertSocialPost): SocialPost {
+    const db = getDb();
     const now = Date.now();
     const stmt = db.prepare(
       "INSERT INTO social_posts (platform, content, imageUrl, scheduledFor, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
@@ -407,10 +432,12 @@ const storage = {
   },
 
   deleteSocialPost(id: number): void {
+    const db = getDb();
     db.prepare("DELETE FROM social_posts WHERE id = ?").run(id);
   },
 
   setSocialPostStatus(id: number, status: 'draft' | 'published'): SocialPost | null {
+    const db = getDb();
     const now = Date.now();
     db.prepare("UPDATE social_posts SET status = ?, updated_at = ? WHERE id = ?").run(status, now, id);
     const p = db.prepare("SELECT * FROM social_posts WHERE id = ?").get(id) as DbSocialPost | undefined;
@@ -428,6 +455,7 @@ const storage = {
   },
 
   getAppointmentsByDate(date: Date): Appointment[] {
+    const db = getDb();
     const appointments = db.prepare(
       "SELECT * FROM appointments WHERE date LIKE ?"
     ).all(date.toISOString().split("T")[0] + '%') as DbAppointment[];
@@ -449,6 +477,7 @@ const storage = {
   },
 
   createAppointment(data: InsertAppointment): Appointment {
+    const db = getDb();
     const now = Date.now();
     
     const dbData: Omit<DbAppointment, 'id' | 'created_at' | 'updated_at'> = {
@@ -510,6 +539,7 @@ const storage = {
   },
 
   updateAppointment(id: number, data: Partial<InsertAppointment>): Appointment | null {
+    const db = getDb();
     const fields: string[] = [];
     const values: any[] = [];
 
@@ -551,6 +581,7 @@ const storage = {
     }
 
     if (fields.length === 0) {
+      const db = getDb();
       const result = db.prepare("SELECT * FROM appointments WHERE id = ?").get(id) as DbAppointment | undefined;
       if (!result) return null;
       return {
@@ -570,6 +601,7 @@ const storage = {
     }
 
     values.push(id);
+    const db = getDb();
     db.prepare(`UPDATE appointments SET ${fields.join(", ")} WHERE id = ?`).run(values);
     
     const result = db.prepare("SELECT * FROM appointments WHERE id = ?").get(id) as DbAppointment | undefined;
@@ -592,14 +624,17 @@ const storage = {
   },
 
   confirmAppointment(id: number): void {
+    const db = getDb();
     db.prepare("UPDATE appointments SET status = 'confirmed' WHERE id = ?").run(id);
   },
 
   cancelAppointment(id: number): void {
+    const db = getDb();
     db.prepare("UPDATE appointments SET status = 'cancelled' WHERE id = ?").run(id);
   },
 
   deleteAppointment(id: number): void {
+    const db = getDb();
     const result = db.prepare("DELETE FROM appointments WHERE id = ?").run(id);
     if (result.changes === 0) {
       throw new Error("Appointment not found or could not be deleted");
@@ -607,6 +642,7 @@ const storage = {
   },
 
   checkAdminPassword(password: string) {
+    const db = getDb();
     const stmt = db.prepare("SELECT * FROM users WHERE role = 'admin'");
     const user = stmt.get();
     
@@ -643,6 +679,7 @@ const storage = {
 
   // Admin Actions Log
   logAdminAction(action: InsertAdminAction): AdminAction {
+    const db = getDb();
     const timestamp = Date.now();
     const stmt = db.prepare(`
       INSERT INTO admin_actions (timestamp, username, action, status, details)
@@ -668,6 +705,7 @@ const storage = {
   },
 
   getAdminActions(limit: number = 50): AdminAction[] {
+    const db = getDb();
     const stmt = db.prepare(`
       SELECT id, timestamp, username, action, status, details
       FROM admin_actions
