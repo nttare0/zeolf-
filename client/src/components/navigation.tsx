@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu, Zap, Settings, User, Shield } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import zeolfLogo from "@assets/zeolf_1750447603922.png";
+import zeolfLogo from "/zeolf icon/zeolf icon.jpg";
 
 const navItems = [
   { href: "/", label: "Home" },

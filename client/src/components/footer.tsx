@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { Zap } from "lucide-react";
 import { FaInstagram, FaTwitter, FaLinkedin } from "react-icons/fa";
-import zeolfLogo from "@assets/zeolf_1750447603922.png";
+import zeolfLogo from "/zeolf icon/zeolf icon.jpg";
 
 const footerSections = [
   {

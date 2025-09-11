@@ -12,15 +12,6 @@ import { storage } from "./storage";
 
 // For local development: use persistent sqlite session store
 export function getSession() {
-[plugin:runtime-error-plugin] setCurrentContent is not defined
-/home/runner/workspace/client/src/components/grok-assistant.tsx:376:38
-374|                      placeholder="Paste your document content here to improve it"
-375|                      value={currentContent}
-376|                      onChange={(e) => setCurrentContent(e.target.value)}
-   |                                       ^
-377|                      rows={8}
-378|                      data-testid="input-improve-content"
-    at onChange /home/runner/workspace/client/src/components/grok-assistant.tsx:376:38
   return session({
     store: new (SQLiteStore(session))({ db: 'sessions.sqlite', dir: './' }),
     secret: "dev-secret", // Use a strong secret in production!
