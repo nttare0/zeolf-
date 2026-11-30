@@ -35,12 +35,15 @@ const cacheMiddleware = (req: Request, res: Response, next: NextFunction) => {
   next();
 };
 
-// Admin password from environment variable
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'zeolf-secure-password-change-me';
+// Admin password from environment variable.
+// In production no guessable fallback is used: the database password list is
+// the only way in unless ADMIN_PASSWORD is configured.
+const ADMIN_PASSWORD =
+  process.env.ADMIN_PASSWORD ||
+  (process.env.NODE_ENV === 'production' ? '' : 'zeolf-secure-password-change-me');
 
-// Log a warning if using default password
-if (process.env.NODE_ENV === 'production' && ADMIN_PASSWORD === 'zeolf-secure-password-change-me') {
-  console.warn('WARNING: Using default admin password in production. Please set ADMIN_PASSWORD environment variable.');
+if (process.env.NODE_ENV === 'production' && !process.env.ADMIN_PASSWORD) {
+  console.warn('ADMIN_PASSWORD is not set; the env-var login fallback is disabled.');
 }
 
 // Import isAuthenticated middleware from replitAuth
