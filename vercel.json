@@ -21,6 +21,14 @@
       "destination": "/api/diag"
     },
     {
+      "source": "/api/jsprobe",
+      "destination": "/api/jsprobe"
+    },
+    {
+      "source": "/api/tsprobe",
+      "destination": "/api/tsprobe"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/index"
     },
