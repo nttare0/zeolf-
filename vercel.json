@@ -8,7 +8,7 @@
     "api/index.ts": {
       "memory": 1024,
       "maxDuration": 60,
-      "includeFiles": "{sqlite.db,attached_assets/**}"
+      "includeFiles": "{sqlite.db,attached_assets/**,dist/public/index.html}"
     }
   },
   "rewrites": [
@@ -17,16 +17,8 @@
       "destination": "/api/index"
     },
     {
-      "source": "/assets/(.*)",
+      "source": "/(.*)",
       "destination": "/api/index"
-    },
-    {
-      "source": "/healthz",
-      "destination": "/api/index"
-    },
-    {
-      "source": "/((?!api/|assets/|healthz).*)",
-      "destination": "/index.html"
     }
   ],
   "headers": [

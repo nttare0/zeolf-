@@ -80,6 +80,23 @@ export function createApp(): Express {
   // Health check
   app.get("/healthz", (_req, res) => res.json({ ok: true }));
 
+  // SPA fallback for the serverless deployment: the CDN serves hashed build
+  // assets from /assets, and unmatched page routes get the built index.html.
+  if (isServerless) {
+    const clientIndex = path.resolve(process.cwd(), "dist/public/index.html");
+    app.use((req, res, next) => {
+      if (req.method !== "GET" && req.method !== "HEAD") return next();
+      if (req.path.startsWith("/api")) return next();
+      if (req.path.startsWith("/assets")) {
+        return res.status(404).json({ error: "Asset not found" });
+      }
+      if (!fs.existsSync(clientIndex)) {
+        return res.status(503).send("Client build not found");
+      }
+      return res.sendFile(clientIndex, { headers: { "Cache-Control": "no-cache" } });
+    });
+  }
+
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     console.error("Unhandled error:", err);
