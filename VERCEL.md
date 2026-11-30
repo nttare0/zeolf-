@@ -67,7 +67,28 @@ Other useful scripts:
 
 ```bash
 npm run server       # API only (tsx watch)
-npm run build        # client → dist/public
-npm run build:server # server bundle → dist/index.cjs
-npm start            # production-style server serving dist/public
+npm run build            # client → dist/public, then the serverless bundle
+npm run build:server     # server bundle → dist/index.cjs (npm start)
+npm run build:serverless # Express app → dist/serverless.cjs (Vercel function)
+npm start                # production-style server serving dist/public
+npm run smoke            # renders the built client in jsdom to catch blank pages
 ```
+
+## Deployment architecture
+
+TypeScript files under `api/*.ts` did **not** execute on this project (they
+returned 500 while an identical plain-JS function returned 200), so the API is
+served by two plain CommonJS functions:
+
+- `api/index.js` — requires `dist/serverless.cjs`, the Express app bundled by
+  `npm run build:serverless`. Every `/api/*` request and every non-static page
+  rewrite lands here (SPA fallback included).
+- `api/assets.js` — serves media from `attached_assets/` (and `/tmp` uploads),
+  because Vercel's filesystem handler only knows about `dist/public`.
+
+`vercel.json` wires the order: hashed build assets come from the CDN, `/assets/*`
+falls through to the asset function, `/api/*` to the app, everything else to the
+app for the SPA fallback.
+
+Set these project env vars before relying on admin features:
+`SESSION_SECRET`, `ADMIN_PASSWORD`, `ALLOWED_ORIGINS`, `COOKIE_SECURE=true`.

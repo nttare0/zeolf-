@@ -34,9 +34,7 @@ function assetRoots() {
 }
 
 module.exports = function handler(req, res) {
-  const fullUrl = String(req.url || "");
-  const url = fullUrl.split("?")[0];
-  const wantsInfo = /(^|[?&])info=1(&|$)/.test(fullUrl);
+  const url = String(req.url || "").split("?")[0];
   const relative = decodeURIComponent(url.replace(/^\/assets\/?/, "")).replace(/^(\.\.[/\\])+/, "");
   const tried = [];
 
@@ -49,12 +47,6 @@ module.exports = function handler(req, res) {
         continue;
       }
       const body = fs.readFileSync(filePath);
-      if (wantsInfo) {
-        res.statusCode = 200;
-        res.setHeader("content-type", "text/plain; charset=utf-8");
-        res.end(`found=${filePath}\nsize=${body.length}\ntype=${MIME[path.extname(filePath).toLowerCase()] || "application/octet-stream"}`);
-        return;
-      }
       res.statusCode = 200;
       res.setHeader("content-type", MIME[path.extname(filePath).toLowerCase()] || "application/octet-stream");
       res.setHeader("cache-control", "public, max-age=86400");
