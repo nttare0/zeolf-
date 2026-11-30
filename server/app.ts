@@ -3,7 +3,7 @@ import cors from "cors";
 import path from "path";
 import fs from "fs";
 import { registerRoutes } from "./routes";
-import { initDb } from "./storage/sqlite-new";
+import { initDb, storage, getRawDb } from "./storage/sqlite-new";
 import { getSession } from "./replitAuth";
 import { getDatabasePath, getUploadsDir } from "./db-path";
 
@@ -77,19 +77,58 @@ export function createApp(): Express {
     );
   }
 
-  // Health check
-  app.get("/api/debug", (req, res) => {
-    res.type("text/plain").send(
-      [
-        `url=${req.url}`,
-        `originalUrl=${req.originalUrl}`,
-        `host=${req.headers.host}`,
-        `vercel=${process.env.VERCEL || "-"}`,
-        `cwd=${process.cwd()}`,
-        `db=${getDatabasePath()} exists=${fs.existsSync(getDatabasePath())}`,
-        `assets=${getUploadsDir()}`,
-      ].join("\n")
+  // TEMP diagnostics: every probe runs in isolation and always reports 200.
+  app.get("/api/debug", (_req, res) => {
+    const lines: string[] = [];
+    const probe = (label: string, fn: () => unknown) => {
+      try {
+        lines.push(`${label}=${JSON.stringify(fn())}`);
+      } catch (error: any) {
+        lines.push(`${label}=ERROR ${error?.message || String(error)}`);
+        lines.push(`  at ${String(error?.stack || "").split("\n")[1]?.trim() || "?"}`);
+      }
+    };
+    probe("node", () => process.version);
+    probe("vercel", () => process.env.VERCEL || "-");
+    probe("cwd", () => process.cwd());
+    probe("dbPath", () => getDatabasePath());
+    probe("uploads", () => getUploadsDir());
+    probe("uploadsFiles", () => fs.readdirSync(getUploadsDir()).length);
+    probe("attachedAssets", () => fs.readdirSync(path.resolve(process.cwd(), "attached_assets")).length);
+    probe("heroImages", () => storage.getHeroImages());
+    probe("heroImagesColumns", () => getRawDb().prepare("PRAGMA table_info(hero_images)").all().map((c: any) => c.name));
+    probe("heroImagesCount", () => getRawDb().prepare("SELECT COUNT(*) AS c FROM hero_images").get());
+    probe("resources", () => storage.getResources().length);
+    res.type("text/plain").send(lines.join("\n"));
+  });
+
+  // TEMP diagnostics v3: never fails, always 200 text.
+  app.get("/api/selfcheck", (_req, res) => {
+    const lines: string[] = ["selfcheck=v3"];
+    const probe = (label: string, fn: () => unknown) => {
+      try {
+        lines.push(`${label}=${JSON.stringify(fn())}`);
+      } catch (error: any) {
+        lines.push(`${label}=ERROR ${error?.message || String(error)}`);
+      }
+    };
+    probe("node", () => process.version);
+    probe("vercel", () => process.env.VERCEL || "-");
+    probe("cwd", () => process.cwd());
+    probe("cwdFiles", () => fs.readdirSync(process.cwd()).join(","));
+    probe("distFiles", () => fs.readdirSync(path.resolve(process.cwd(), "dist")).join(","));
+    probe("dbPath", () => getDatabasePath());
+    probe("dbSize", () => fs.statSync(getDatabasePath()).size);
+    probe("uploads", () => getUploadsDir());
+    probe("uploadsFiles", () => fs.readdirSync(getUploadsDir()).join(","));
+    probe("heroImages", () => storage.getHeroImages().length);
+    probe("heroFirst", () => storage.getHeroImages()[0]);
+    probe("heroColumns", () =>
+      getRawDb().prepare("PRAGMA table_info(hero_images)").all().map((c: any) => c.name)
     );
+    probe("resources", () => storage.getResources().length);
+    probe("multer", () => typeof require("multer"));
+    res.type("text/plain").send(lines.join("\n"));
   });
 
   app.get(["/healthz", "/api/healthz"], (_req, res) => {

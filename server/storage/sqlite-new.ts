@@ -718,4 +718,8 @@ const storage = {
   }
 };
 
+export function getRawDb() {
+  return getDb();
+}
+
 export { storage, initDb, deleteAdminUser, HeroImage };
