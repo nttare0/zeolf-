@@ -22,10 +22,6 @@ export const insertSocialPostSchema = createInsertSchema(socialPosts).omit({
 
 export type SocialPost = typeof socialPosts.$inferSelect;
 export type InsertSocialPost = z.infer<typeof insertSocialPostSchema>;
-import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod";
-
 // Resources
 export const resources = sqliteTable("resources", {
   id: integer("id").primaryKey({ autoIncrement: true }),
