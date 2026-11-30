@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
 import { storage as dbStorage, initDb } from '../storage/sqlite-new';
+import { getUploadsDir } from '../db-path';
 
 // Initialize the database
 initDb();
@@ -13,7 +14,7 @@ const router = express.Router();
 // Set up multer for file uploads
 const multerStorage = multer.diskStorage({
   destination: function (req, file, cb) {
-    const uploadDir = path.join(__dirname, '../../attached_assets');
+    const uploadDir = getUploadsDir();
     // Create directory if it doesn't exist
     if (!fs.existsSync(uploadDir)) {
       fs.mkdirSync(uploadDir, { recursive: true });

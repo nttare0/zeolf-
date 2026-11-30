@@ -61,7 +61,15 @@ export default defineConfig({
       minify: 'esbuild',
     },
     server: {
+      host: '0.0.0.0',
+      port: 5000,
+      strictPort: true,
+      allowedHosts: true,
       proxy: {
+        '/assets': {
+          target: 'http://localhost:3000',
+          changeOrigin: true,
+        },
         '/api': {
           target: 'http://localhost:3000',
           changeOrigin: true,

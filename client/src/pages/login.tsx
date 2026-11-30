@@ -15,10 +15,7 @@ export default function Login() {
     const checkAuth = async () => {
       try {
         console.log('Initial auth check on login page...');
-        // Determine the API base URL based on the current environment
-        const apiBaseUrl = window.location.hostname === 'localhost' 
-          ? 'http://localhost:3000' 
-          : window.location.origin;
+        const apiBaseUrl = window.location.origin;
           
         const res = await fetch(`${apiBaseUrl}/api/auth/check`, { 
           method: "GET",
@@ -71,10 +68,7 @@ export default function Login() {
     try {
       console.log('Attempting login...');
       // First, attempt to log in
-      // Determine the API base URL based on the current environment
-      const apiBaseUrl = window.location.hostname === 'localhost' 
-        ? 'http://localhost:3000' 
-        : window.location.origin;
+      const apiBaseUrl = window.location.origin;
         
       const loginRes = await fetch(`${apiBaseUrl}/api/login`, {
         method: "POST",        

@@ -23,7 +23,8 @@ import { AddNewImageButton } from '@/components/ActionButtons';
 // Helper function to ensure correct image URL format
 const getImageUrl = (imagePath: string) => {
   if (imagePath.startsWith('data:')) return imagePath;
-  return `http://localhost:3000${!imagePath.startsWith('/') ? '/' : ''}${imagePath}`;
+  if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) return imagePath;
+  return `${!imagePath.startsWith('/') ? '/' : ''}${imagePath}`;
 };
 
 export function HeroImageManagement() {

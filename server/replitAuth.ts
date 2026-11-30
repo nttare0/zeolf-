@@ -1,25 +1,19 @@
 import session from "express-session";
 import SQLiteStore from "connect-sqlite3";
 
-// In-memory session for local development
-// (Removed duplicate getSession and isAuthenticated)
-import * as client from "openid-client";
-import { Strategy, type VerifyFunction } from "openid-client/passport";
-
-import passport from "passport";
-import type { Express, RequestHandler } from "express";
-import { storage } from "./storage";
+import type { RequestHandler } from "express";
+import { getSessionStoreDir } from "./db-path";
 
 // For local development: use persistent sqlite session store
 export function getSession() {
   return session({
-    store: new (SQLiteStore(session))({ db: 'sessions.sqlite', dir: './' }),
-    secret: "dev-secret", // Use a strong secret in production!
+    store: new (SQLiteStore(session))({ db: 'sessions.sqlite', dir: getSessionStoreDir() }),
+    secret: process.env.SESSION_SECRET || "dev-secret", // Set SESSION_SECRET in production!
     resave: false,
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      secure: false, // false for local dev
+      secure: process.env.COOKIE_SECURE === "true",
       sameSite: "lax",
       maxAge: 24 * 60 * 60 * 1000, // 24 hours in milliseconds
     },

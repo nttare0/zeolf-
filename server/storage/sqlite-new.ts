@@ -6,6 +6,7 @@ import {
   InsertAppointment, InsertResource, InsertSocialPost, InsertAdminAction
 } from "../../shared/types";
 import bcrypt from "bcryptjs";
+import { getDatabasePath } from "../db-path";
 
 let _dbInstance: Database | null = null;
 
@@ -17,7 +18,7 @@ function getDb(): Database {
 }
 
 function initDb() {
-  _dbInstance = new BetterSqlite3("./sqlite.db");
+  _dbInstance = new BetterSqlite3(getDatabasePath());
   const db = _dbInstance;
   
   db.exec(`
@@ -314,7 +315,7 @@ const storage = {
     }
 
     if (fields.length === 0) {
-      const db = getDb();
+
       const r = db.prepare("SELECT * FROM resources WHERE id = ?").get(id) as DbResource | undefined;
       if (!r) return null;
       return {
@@ -335,7 +336,7 @@ const storage = {
     values.push(Date.now());
 
     values.push(id);
-    const db = getDb();
+
     db.prepare(`UPDATE resources SET ${fields.join(", ")} WHERE id = ?`).run(values);
 
     const r = db.prepare("SELECT * FROM resources WHERE id = ?").get(id) as DbResource | undefined;
@@ -581,7 +582,7 @@ const storage = {
     }
 
     if (fields.length === 0) {
-      const db = getDb();
+
       const result = db.prepare("SELECT * FROM appointments WHERE id = ?").get(id) as DbAppointment | undefined;
       if (!result) return null;
       return {
@@ -601,7 +602,7 @@ const storage = {
     }
 
     values.push(id);
-    const db = getDb();
+
     db.prepare(`UPDATE appointments SET ${fields.join(", ")} WHERE id = ?`).run(values);
     
     const result = db.prepare("SELECT * FROM appointments WHERE id = ?").get(id) as DbAppointment | undefined;

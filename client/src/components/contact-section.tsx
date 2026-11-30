@@ -61,10 +61,7 @@ export default function ContactSection() {
     };
 
     try {
-      // Get the API base URL from the current window location
-      const apiBaseUrl = window.location.hostname === 'localhost' 
-        ? `http://${window.location.hostname}:3000` 
-        : window.location.origin;
+      const apiBaseUrl = window.location.origin;
       
       const response = await fetch(`${apiBaseUrl}/api/appointments`, {
         method: 'POST',
