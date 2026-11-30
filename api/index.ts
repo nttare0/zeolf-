@@ -32,8 +32,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return app(req, res);
   } catch (error: any) {
     console.error("Serverless initialization failed:", error);
-    res.statusCode = 500;
-    res.setHeader("content-type", "application/json; charset=utf-8");
+    // TEMP: 200 so the diagnostics are readable through the browser/curl.
+    res.statusCode = 200;
+    res.setHeader("content-type", "text/plain; charset=utf-8");
     res.end(
       JSON.stringify({
         error: "function_initialization_failed",

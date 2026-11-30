@@ -78,6 +78,20 @@ export function createApp(): Express {
   }
 
   // Health check
+  app.get("/api/debug", (req, res) => {
+    res.type("text/plain").send(
+      [
+        `url=${req.url}`,
+        `originalUrl=${req.originalUrl}`,
+        `host=${req.headers.host}`,
+        `vercel=${process.env.VERCEL || "-"}`,
+        `cwd=${process.cwd()}`,
+        `db=${getDatabasePath()} exists=${fs.existsSync(getDatabasePath())}`,
+        `assets=${getUploadsDir()}`,
+      ].join("\n")
+    );
+  });
+
   app.get(["/healthz", "/api/healthz"], (_req, res) => {
     res.json({
       ok: true,
