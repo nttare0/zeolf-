@@ -5,7 +5,7 @@ import fs from "fs";
 import { registerRoutes } from "./routes";
 import { initDb } from "./storage/sqlite-new";
 import { getSession } from "./replitAuth";
-import { getUploadsDir } from "./db-path";
+import { getDatabasePath, getUploadsDir } from "./db-path";
 
 const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 
@@ -78,7 +78,14 @@ export function createApp(): Express {
   }
 
   // Health check
-  app.get("/healthz", (_req, res) => res.json({ ok: true }));
+  app.get(["/healthz", "/api/healthz"], (_req, res) => {
+    res.json({
+      ok: true,
+      runtime: process.env.VERCEL ? "vercel" : "node",
+      db: getDatabasePath(),
+      dbExists: fs.existsSync(getDatabasePath()),
+    });
+  });
 
   // SPA fallback for the serverless deployment: the CDN serves hashed build
   // assets from /assets, and unmatched page routes get the built index.html.
