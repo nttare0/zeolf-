@@ -13,6 +13,14 @@
   },
   "rewrites": [
     {
+      "source": "/api/ping",
+      "destination": "/api/ping"
+    },
+    {
+      "source": "/api/diag",
+      "destination": "/api/diag"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/index"
     },
