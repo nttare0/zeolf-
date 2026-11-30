@@ -4,13 +4,14 @@
   "type": "commonjs",
   "scripts": {
     "start": "cross-env NODE_ENV=production node dist/index.cjs",
-    "build": "vite build",
+    "build": "vite build && npm run build:serverless",
     "dev": "vite --host 0.0.0.0 --port 5000",
     "server": "tsx watch server/dev.ts",
     "dev:all": "concurrently -k -n api,web -c blue,green \"npm run server\" \"npm run dev\"",
     "build:server": "esbuild server/index.ts --platform=node --packages=external --bundle --format=cjs --outfile=dist/index.cjs",
     "build:all": "npm run build && npm run build:server",
-    "smoke": "node scripts/smoke-test.mjs"
+    "smoke": "node scripts/smoke-test.mjs",
+    "build:serverless": "esbuild server/serverless.ts --platform=node --packages=external --bundle --format=cjs --outfile=dist/serverless.cjs"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
