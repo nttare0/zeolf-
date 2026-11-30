@@ -18,10 +18,6 @@
   },
   "rewrites": [
     {
-      "source": "/assetdiag",
-      "destination": "/api/assetdiag"
-    },
-    {
       "source": "/api/(.*)",
       "destination": "/api/index"
     },
