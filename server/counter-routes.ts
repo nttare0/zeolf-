@@ -16,7 +16,7 @@ export const counterRoutes = (app: any) => {
   });
 
   // Event registration
-  app.post("/api/events/:id/register", async (req, res) => {
+  app.post("/api/events/:id/register", async (req: Request, res: Response) => {
     try {
       const eventId = parseInt(req.params.id);
       const { email } = req.body;
@@ -28,7 +28,7 @@ export const counterRoutes = (app: any) => {
       const result = await counterStorage.registerForEvent(eventId, email);
       
       if (!result.success) {
-        return res.status(400).json({ message: result.message });
+        return res.status(400).json({ message: (result as any).message || (result as any).error || "Request failed" });
       }
       
       res.json(result);
@@ -39,7 +39,7 @@ export const counterRoutes = (app: any) => {
   });
 
   // Newsletter subscription
-  app.post("/api/newsletters/:id/subscribe", async (req, res) => {
+  app.post("/api/newsletters/:id/subscribe", async (req: Request, res: Response) => {
     try {
       const newsletterId = parseInt(req.params.id);
       const { email } = req.body;
@@ -51,7 +51,7 @@ export const counterRoutes = (app: any) => {
       const result = await counterStorage.subscribeToNewsletter(newsletterId, email);
       
       if (!result.success) {
-        return res.status(400).json({ message: result.message });
+        return res.status(400).json({ message: (result as any).message || (result as any).error || "Request failed" });
       }
       
       res.json(result);
@@ -62,7 +62,7 @@ export const counterRoutes = (app: any) => {
   });
 
   // Get resource download count
-  app.get("/api/resources/:id/downloads", async (req, res) => {
+  app.get("/api/resources/:id/downloads", async (req: Request, res: Response) => {
     try {
       const resourceId = parseInt(req.params.id);
       const count = await counterStorage.getResourceDownloads(resourceId);
@@ -74,7 +74,7 @@ export const counterRoutes = (app: any) => {
   });
 
   // Get event registration count
-  app.get("/api/events/:id/registrations", async (req, res) => {
+  app.get("/api/events/:id/registrations", async (req: Request, res: Response) => {
     try {
       const eventId = parseInt(req.params.id);
       const count = await counterStorage.getEventRegistrations(eventId);
@@ -86,7 +86,7 @@ export const counterRoutes = (app: any) => {
   });
 
   // Get newsletter subscriber count
-  app.get("/api/newsletters/:id/subscribers", async (req, res) => {
+  app.get("/api/newsletters/:id/subscribers", async (req: Request, res: Response) => {
     try {
       const newsletterId = parseInt(req.params.id);
       const count = await counterStorage.getNewsletterSubscribers(newsletterId);

@@ -176,7 +176,7 @@ router.post("/api/login", async (req: Request, res: Response) => {
         success: true, 
         role: "admin",
         sessionId: req.session.id, // Return session ID for debugging
-        loginTime: req.session.user.loginTime
+        loginTime: req.session.user?.loginTime
       });
     } else {
       // Log failed login attempt

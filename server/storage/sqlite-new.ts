@@ -365,7 +365,7 @@ const storage = {
       return result.changes > 0;
     } catch (error) {
       console.error("Error in deleteResource:", error);
-      throw new Error(`Failed to delete resource: ${error.message}`);
+      throw new Error(`Failed to delete resource: ${(error as Error).message}`);
     }
   },
 
@@ -645,7 +645,7 @@ const storage = {
   checkAdminPassword(password: string) {
     const db = getDb();
     const stmt = db.prepare("SELECT * FROM users WHERE role = 'admin'");
-    const user = stmt.get();
+    const user = stmt.get() as { password: string; role: string } | undefined;
     
     if (!user) {
       console.log('[AUTH] No admin user found');
