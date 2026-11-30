@@ -9,12 +9,21 @@
       "memory": 1024,
       "maxDuration": 60,
       "includeFiles": "{sqlite.db,attached_assets/**,dist/serverless.cjs,dist/public/index.html,node_modules/better-sqlite3/**,node_modules/bindings/**,node_modules/file-uri-to-path/**}"
+    },
+    "api/assets.js": {
+      "memory": 512,
+      "maxDuration": 30,
+      "includeFiles": "{attached_assets/**}"
     }
   },
   "rewrites": [
     {
       "source": "/api/(.*)",
       "destination": "/api/index"
+    },
+    {
+      "source": "/assets/(.*)",
+      "destination": "/api/assets"
     },
     {
       "source": "/(.*)",
