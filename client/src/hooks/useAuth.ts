@@ -42,10 +42,8 @@ export function useAuth() {
       while (retries > 0) {
         try {
           console.log('Attempting auth check, retries left:', retries);
-          // Determine the API base URL based on the current environment
-          const apiBaseUrl = window.location.hostname === 'localhost' 
-            ? 'http://localhost:3000' 
-            : window.location.origin;
+          // Same-origin API calls work in local dev (Vite proxy) and production
+          const apiBaseUrl = window.location.origin;
           
           res = await fetch(`${apiBaseUrl}/api/auth/check`, {
             method: 'GET',
@@ -149,9 +147,7 @@ export function useAuth() {
     logout: async () => {
       try {
         // Determine the API base URL based on the current environment
-        const apiBaseUrl = window.location.hostname === 'localhost' 
-          ? 'http://localhost:3000' 
-          : window.location.origin;
+        const apiBaseUrl = window.location.origin;
           
         await fetch(`${apiBaseUrl}/api/logout`, {
           method: 'POST',

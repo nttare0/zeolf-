@@ -4,14 +4,14 @@ import 'express';
 
 declare module 'express-session' {
   interface SessionData {
-    user?: { role: string };
+    user?: { role: string; loginTime?: number };
   }
 }
 
 declare global {
   namespace Express {
     interface Request {
-      user?: { role: string };
+      user?: { role: string; loginTime?: number };
     }
   }
 }

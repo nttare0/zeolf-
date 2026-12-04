@@ -53,6 +53,16 @@ A modern full-stack web application showcasing advanced R&D solutions and servic
 └── attached_assets/        # Static assets and images
 ```
 
+## ⚡ Quick Start
+
+```bash
+npm install
+npm run dev:all   # API on http://localhost:3000, site on http://localhost:5000
+```
+
+Deployed on Vercel — see [VERCEL.md](./VERCEL.md) for project settings, environment
+variables and the serverless SQLite caveats.
+
 ## 🚀 Getting Started
 
 ### Prerequisites

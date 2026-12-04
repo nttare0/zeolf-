@@ -13,12 +13,12 @@ const fallbackSvg = 'data:image/svg+xml;charset=UTF-8,%3Csvg%20width%3D%22800%22
 // Fallback slides if no images are in the store
 const fallbackSlides = [
   {
-    image: "http://localhost:3000/assets/zeolf_1750447603922.png", // Use absolute URL to server
+    image: "/assets/zeolf_1750447603922.png",
     title: "Agricultural Innovation",
     description: "Transforming farming with advanced transportation and logistics solutions"
   },
   {
-    image: "http://localhost:3000/assets/zeolf_1750447603922.png", // Use absolute URL to server
+    image: "/assets/zeolf_1750447603922.png",
     title: "Industrial Development",
     description: "Building the infrastructure for tomorrow's manufacturing capabilities"
   }
@@ -35,10 +35,7 @@ const getImageUrl = (imagePath: string) => {
   // If it's a relative path starting with /src, it's a local asset in the client
   if (imagePath.startsWith('/src')) return imagePath;
   
-  // Get the API base URL from the current window location
-  const apiBaseUrl = window.location.hostname === 'localhost' 
-    ? `http://${window.location.hostname}:3000` 
-    : window.location.origin;
+  const apiBaseUrl = window.location.origin;
   
   // For server assets, ensure they have the correct path format
   // The server is serving assets from /assets route

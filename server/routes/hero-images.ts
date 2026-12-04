@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
 import { storage as dbStorage, initDb } from '../storage/sqlite-new';
+import { getUploadsDir } from '../db-path';
 
 // Initialize the database
 initDb();
@@ -13,7 +14,7 @@ const router = express.Router();
 // Set up multer for file uploads
 const multerStorage = multer.diskStorage({
   destination: function (req, file, cb) {
-    const uploadDir = path.join(__dirname, '../../attached_assets');
+    const uploadDir = getUploadsDir();
     // Create directory if it doesn't exist
     if (!fs.existsSync(uploadDir)) {
       fs.mkdirSync(uploadDir, { recursive: true });
@@ -33,7 +34,7 @@ const upload = multer({
   fileFilter: function (req, file, cb) {
     // Accept only image files
     if (!file.originalname.match(/\.(jpg|jpeg|png|gif|webp)$/i)) {
-      return cb(new Error('Only image files are allowed!'), false);
+      return cb(new Error('Only image files are allowed!') as any, false);
     }
     cb(null, true);
   }
@@ -90,7 +91,7 @@ router.get('/', (req: Request, res: Response) => {
     res.json(images);
   } catch (error) {
     console.error('Error fetching hero images:', error);
-    res.status(500).json({ message: 'Failed to fetch hero images', error: error.message });
+    res.status(500).json({ message: 'Failed to fetch hero images', error: (error as Error).message });
   }
 });
 
@@ -104,7 +105,7 @@ router.get('/:id', (req: Request, res: Response) => {
     res.json(image);
   } catch (error) {
     console.error('Error fetching hero image:', error);
-    res.status(500).json({ message: 'Failed to fetch hero image', error: error.message });
+    res.status(500).json({ message: 'Failed to fetch hero image', error: (error as Error).message });
   }
 });
 
@@ -140,7 +141,7 @@ router.post('/', upload.single('image'), (req: MulterRequest, res: Response) => 
     res.status(201).json(newImage);
   } catch (error) {
     console.error('Error adding hero image:', error);
-    res.status(500).json({ message: 'Failed to add hero image', error: error.message });
+    res.status(500).json({ message: 'Failed to add hero image', error: (error as Error).message });
   }
 });
 
@@ -178,7 +179,7 @@ router.put('/:id', upload.single('image'), (req: MulterRequest, res: Response) =
     res.json(updatedImage);
   } catch (error) {
     console.error('Error updating hero image:', error);
-    res.status(500).json({ message: 'Failed to update hero image', error: error.message });
+    res.status(500).json({ message: 'Failed to update hero image', error: (error as Error).message });
   }
 });
 
@@ -205,7 +206,7 @@ router.delete('/:id', (req: Request, res: Response) => {
     res.json({ message: 'Hero image deleted successfully', id });
   } catch (error) {
     console.error('Error deleting hero image:', error);
-    res.status(500).json({ message: 'Failed to delete hero image', error: error.message });
+    res.status(500).json({ message: 'Failed to delete hero image', error: (error as Error).message });
   }
 });
 

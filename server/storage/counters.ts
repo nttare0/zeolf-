@@ -1,10 +1,11 @@
 import Database from 'better-sqlite3';
+import { getDatabasePath } from '../db-path';
 
 // Simple counter storage implementation
 export const counterStorage = {
   async trackDownload(resourceId: number) {
     try {
-      const db = new Database('./sqlite.db');
+      const db = new Database(getDatabasePath());
       
       // Begin transaction
       const transaction = db.transaction(() => {
@@ -28,7 +29,7 @@ export const counterStorage = {
       return { success: true };
     } catch (error) {
       console.error(`Error tracking download for resource ${resourceId}:`, error);
-      return { success: false, error: error.message };
+      return { success: false, error: (error as Error).message };
     }
   },
 
@@ -44,11 +45,11 @@ export const counterStorage = {
 
   async getResourceDownloads(resourceId: number) {
     try {
-      const db = new Database('./sqlite.db');
+      const db = new Database(getDatabasePath());
       
       // Get the download count from the resources table
       const getDownloads = db.prepare('SELECT downloads FROM resources WHERE id = ?');
-      const result = getDownloads.get(resourceId);
+      const result = getDownloads.get(resourceId) as { downloads?: number } | undefined;
       db.close();
       
       console.log(`Retrieved download count for resource ${resourceId}: ${result?.downloads || 0}`);
